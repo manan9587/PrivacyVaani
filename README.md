@@ -1,43 +1,105 @@
 # Hospital Voice Tool
 
-Scaler × Wispr Flow · Build for Bharat · Round 2  
+Scaler × Wispr Flow · Build for Bharat · Round 2
 Theme: Healthcare access
 
-A voice-first prototype for discovering where hospital records go, who can see them, and which copies remain. It produces a draft data handling register for human review.
+Patient records travel: a prescription reaches the pharmacy, a phone, the hospital system and the insurer.
+The staff who know where they go are busy, think in their own language and will not fill a long form.
+This app **asks them aloud, one question at a time, and writes a draft data handling register from what they say**,
+with the entries that need attention listed first.
 
-## Run the prototype
+It is a discovery aid. It does not certify compliance with any law.
 
-Requires Docker with Docker Compose. From this repository's root:
+## Start it
 
 ```sh
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). The setup screen opens without accounts, environment variables or API keys. The container only serves the static files and binds to the local machine.
+Open <http://localhost:8080>. Use `localhost`, not an IP address: browsers allow the microphone only on
+`localhost` or `https`. No account and **no key is needed**.
 
-For reviewers with Python 3 but no Docker:
+Without Docker (Python 3.10 or newer, no packages to install):
 
 ```sh
-python3 -m http.server 8080 --bind 127.0.0.1 --directory site
+python server.py
 ```
 
-## Try the main flow
+## Try it in one minute
 
-1. Choose Gujarati and Pharmacy. Enter sample names such as Demo Hospital and Demo Pharmacist.
-2. Start the interview. The app asks how long the H1 register is kept. Give a sample answer such as “3 years” and save it. The next question asks when that period starts.
-3. For the WhatsApp question, choose Yes and save. The app asks whose phone or group is used and who can see the copy. Choosing No or Unsure omits that follow-up.
-4. Type some of an answer, reload the page, and select **Resume**. The draft answer reappears in the same browser profile.
-5. Select **Review register so far** or finish the interview, then select **Download CSV**. The draft marks skipped, unsure, and unanswered items for review.
+1. Keep **English** and **Pharmacy**, choose **Microphone, hands free**, press **Start interview**.
+2. The app asks how long the H1 register is kept. Say “two years”, then stop.
+3. It shows what it understood and moves on after three seconds. Say “no” during that time to answer again.
+4. At the WhatsApp question say “yes, on the work phone”. A follow up question appears.
+5. Finish. The register lists the two year retention and the WhatsApp copy first. Download CSV or print.
 
-Use **Play question** to replay a prompt. To dictate, enable the microphone in the app and allow browser access. You can also use Wispr Flow or device dictation in the answer box. With compatible browser dictation, **Hands-free mode** listens after a question and supports spoken commands to save, repeat or pause. The equivalent buttons and keyboard input remain available.
+No microphone? Choose **Wispr Flow or keyboard**. The cursor stays in the answer box, so dictation lands there;
+after a short pause the app takes the answer and moves on.
 
-## Dependencies and limits
+Say on its own: `skip`, `repeat`, `back`, `pause` or `finish`. During the three seconds, `no` reopens a written
+answer. End with `bas` or `that's all` to close an answer at once. Gujarati, Hindi, Marathi and Kannada words
+for these are understood too.
 
-- Prompt playback uses the browser's speech synthesis and depends on available Gujarati, Hindi, Marathi and Kannada voices.
-- Browser dictation depends on microphone access, language support and the browser's recognition provider. The provider may process audio remotely. Wispr Flow and OS dictation use their own services. There is no application backend, LLM, or runtime API key.
-- The app stores answer text and unfinished drafts in browser storage. Closing or refreshing the tab preserves them in the same browser profile. Clearing site data removes drafts. Avoid using real patient identifiers in the prototype.
-- The 16-question pack was reconstructed from the previous hospital brief and H1 example. The CSV preserves the reported answer. It supports discovery and review and does not certify compliance.
+## How speech works
 
-## Automated checks
+| Job | With a Gemini key | Without a key |
+|---|---|---|
+| Hearing | The browser records, the server sends the clip to `gemini-3.5-transcribe` | The browser's own speech recognition (Chrome or Edge), or typing |
+| Speaking | Recorded clips in `site/audio/` when present | The same clips; the browser's voice for anything not recorded |
 
-Run `node --test checks.mjs` with Node.js 20 or newer. The checks cover the 20 department/language paths, conditional follow-ups, draft recovery, and CSV output.
+To use Gemini, copy `.env.example` to `.env`, set `GEMINI_API_KEY`, and run `docker compose up --build` again.
+The screen says which speech service is in use, and says "key not set" when there is none.
+The key stays on the server and is never sent to the browser.
+
+## Privacy
+
+- Answers are stored in the browser on that device. There is no database.
+- The server keeps no audio and logs no transcripts, only method, path and status.
+- Speech goes to a third party to be turned into text: Google Gemini with a key, otherwise your browser's
+  speech provider. Wispr Flow and device dictation use their own services.
+- Long numbers, phone numbers, PAN and email addresses are hidden before an answer is saved. This cannot
+  take back audio already sent, and it does not hide names.
+- Silence is not uploaded: a clip is sent only when speech was detected.
+- Auto advance is a convenience for the person answering. It is not consent for anything.
+
+## What the register flags
+
+- A Schedule H1 register reported as kept under three years. The Drugs and Cosmetics Rules, rule 65
+  (inserted by [G.S.R. 588(E) of 30 August 2013](https://cdsco.gov.in/opencms/opencms/en/Acts-and-rules/Drugs-Rules/)),
+  say these records are maintained for three years.
+- Prescriptions on WhatsApp, outside labs, outside storage, TPA or insurer sharing: confirm who holds copies.
+- A number or ID that was spoken and hidden, an unclear yes or no, skipped and unsure answers.
+
+## Limits
+
+- 16 starter questions across five departments with a few follow ups. It does not map everything a hospital holds.
+- The register records what staff say. It cannot tell whether an answer is true.
+- Questions and spoken lines in Gujarati, Hindi, Marathi and Kannada were drafted with AI. Any language
+  marked "wording not reviewed" on the start screen has not been checked by a person who reads it.
+- Not built: Excel export, import and export of saved interviews, vendor assignment.
+- Free speech services and quotas can change. Typing always works.
+
+## Checks
+
+```sh
+node --test checks.mjs
+```
+
+Node 20 or newer and Python 3. The checks cover the question paths, natural yes and no phrases, commands,
+number hiding, register flags, and the server with and without a key against a stand-in speech service.
+A GitHub workflow runs them and also starts the app with `docker compose up` on a clean machine.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `server.py` | Serves the app and sends audio clips to the speech service |
+| `site/app.mjs` | The interview loop and screens |
+| `site/ears.mjs` | Listening: record and transcribe, or browser recognition |
+| `site/mouth.mjs` | Speaking the questions |
+| `site/voice.mjs` | What an utterance means: yes or no, commands, periods, hospital words |
+| `site/model.mjs` | Saved interviews, number hiding, register flags, CSV |
+| `site/pack.mjs` | The questions and spoken lines in five languages |
+| `tools/make_audio.py` | Records the spoken lines once with Gemini |
+
+Built during the hackathon with AI coding assistance.

@@ -1,0 +1,33 @@
+name: check
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test checks.mjs
+
+  docker-start:
+    # The same single command a reviewer runs, with no key set.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach
+      - name: App answers with no key
+        run: |
+          for i in $(seq 1 30); do curl -sf http://localhost:8080/api/status && break; sleep 1; done
+          echo
+          curl -sf http://localhost:8080/api/status | grep -q 'key not set'
+          curl -sf http://localhost:8080/ | grep -q 'Hospital Voice Tool'
+          for f in app.mjs voice.mjs ears.mjs mouth.mjs model.mjs pack.mjs style.css audio/manifest.json; do
+            curl -sf -o /dev/null -w "%{http_code} %{content_type} $f\n" "http://localhost:8080/$f"
+          done
+      - if: always()
+        run: docker compose logs
