@@ -6,7 +6,7 @@ export const clean = text => String(text ?? '').trim().replace(/[.।!?,\s]+$/, 
 const escapeRe = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const BOUNDARY = '[\\s,.;:।!?]';
 
-const WORDS = {
+export const WORDS = {
   yes: ['yes', 'yeah', 'yep', 'we do', 'it does', 'they do', 'sometimes', 'always', 'ha', 'haa', 'haan', 'han', 'ji',
     'હા', 'હાં', 'જી', 'हाँ', 'हां', 'हा', 'जी हाँ', 'होय', 'हो', 'ಹೌದು', 'ಹೂಂ'],
   no: ['no', 'nope', 'not', 'never', 'na', 'naa', 'nahi', 'nahin', 'ના', 'નહીં', 'નહિ', 'નથી',
