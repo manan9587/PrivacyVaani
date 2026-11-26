@@ -1,8 +1,10 @@
+// `reviewed` turns true only after a person who reads the language has checked the wording.
 export const languages = {
-  gu: { name: 'ગુજરાતી', english: 'Gujarati', locale: 'gu-IN', intro: 'હોસ્પિટલમાં કામ કરતા કરતા જવાબ આપો.' },
-  hi: { name: 'हिन्दी', english: 'Hindi', locale: 'hi-IN', intro: 'अस्पताल में काम करते-करते जवाब दीजिए।' },
-  mr: { name: 'मराठी', english: 'Marathi', locale: 'mr-IN', intro: 'हॉस्पिटलमध्ये काम करता करता उत्तर द्या.' },
-  kn: { name: 'ಕನ್ನಡ', english: 'Kannada', locale: 'kn-IN', intro: 'ಆಸ್ಪತ್ರೆಯಲ್ಲಿ ಕೆಲಸ ಮಾಡುತ್ತಲೇ ಉತ್ತರ ಕೊಡಿ.' }
+  en: { name: 'English', english: 'English', locale: 'en-IN', intro: 'Answer while you work.', reviewed: true },
+  gu: { name: 'ગુજરાતી', english: 'Gujarati', locale: 'gu-IN', intro: 'હોસ્પિટલમાં કામ કરતા કરતા જવાબ આપો.', reviewed: false },
+  hi: { name: 'हिन्दी', english: 'Hindi', locale: 'hi-IN', intro: 'अस्पताल में काम करते-करते जवाब दीजिए।', reviewed: false },
+  mr: { name: 'मराठी', english: 'Marathi', locale: 'mr-IN', intro: 'हॉस्पिटलमध्ये काम करता करता उत्तर द्या.', reviewed: false },
+  kn: { name: 'ಕನ್ನಡ', english: 'Kannada', locale: 'kn-IN', intro: 'ಆಸ್ಪತ್ರೆಯಲ್ಲಿ ಕೆಲಸ ಮಾಡುತ್ತಲೇ ಉತ್ತರ ಕೊಡಿ.', reviewed: false }
 };
 
 export const departments = {
@@ -183,34 +185,66 @@ export const answerLabels = localized(
 );
 
 export const voiceHelp = localized(
-  'After speaking, say “save answer”. To hear it again, say “repeat question”. To stop, say “pause interview”.',
-  'જવાબ પછી “જવાબ સેવ કરો” કહો. ફરી સાંભળવા “પ્રશ્ન ફરી કહો” કહો. અટકવા “ઇન્ટરવ્યૂ થોભાવો” કહો.',
-  'जवाब के बाद “जवाब सेव करो” कहें। फिर सुनने के लिए “सवाल दोहराओ” कहें। रुकने के लिए “इंटरव्यू रोको” कहें।',
-  'उत्तरानंतर “उत्तर सेव करा” म्हणा. पुन्हा ऐकायला “प्रश्न पुन्हा सांगा” म्हणा. थांबायला “इंटरव्ह्यू थांबवा” म्हणा.',
-  'ಉತ್ತರದ ನಂತರ “ಉತ್ತರ ಸೇವ್ ಮಾಡಿ” ಎಂದು ಹೇಳಿ. ಮತ್ತೆ ಕೇಳಲು “ಪ್ರಶ್ನೆ ಮತ್ತೆ ಹೇಳಿ” ಎನ್ನಿ. ನಿಲ್ಲಿಸಲು “ಸಂದರ್ಶನ ನಿಲ್ಲಿಸಿ” ಎನ್ನಿ.'
+  'Speak, then stop. If it heard wrong, say “no”. You can also say “skip”, “repeat”, “back” or “pause”.',
+  'બોલો અને અટકો. ખોટું સંભળાયું હોય તો “ના” કહો. “આગળ”, “ફરી”, “પાછળ” કે “થોભો” પણ કહી શકો.',
+  'बोलिए और रुकिए। गलत सुना हो तो “नहीं” कहें। “आगे”, “दोबारा”, “पीछे” या “रुको” भी कह सकते हैं।',
+  'बोला आणि थांबा. चुकीचं ऐकलं असेल तर “नाही” म्हणा. “पुढे”, “पुन्हा”, “मागे” किंवा “थांबा” असंही म्हणू शकता.',
+  'ಮಾತನಾಡಿ ನಿಲ್ಲಿಸಿ. ತಪ್ಪಾಗಿ ಕೇಳಿಸಿದರೆ “ಇಲ್ಲ” ಎಂದು ಹೇಳಿ. “ಮುಂದೆ”, “ಮತ್ತೆ”, “ಹಿಂದೆ” ಅಥವಾ “ನಿಲ್ಲಿ” ಎಂದೂ ಹೇಳಬಹುದು.'
 );
 
 export const pickerPrompt = localized(
-  'Say yes, no, or unsure.',
+  'Say yes, no, or not sure.',
   'હા, ના, કે ખબર નથી કહો.',
   'हाँ, नहीं, या पता नहीं कहें।',
   'हो, नाही, किंवा माहीत नाही म्हणा.',
   'ಹೌದು, ಇಲ್ಲ, ಅಥವಾ ಗೊತ್ತಿಲ್ಲ ಎಂದು ಹೇಳಿ.'
 );
 
-const commands = {
-  yes: ['yes', 'ha', 'haan', 'ha ji', 'હા', 'हाँ', 'हां', 'हो', 'ಹೌದು'],
-  no: ['no', 'na', 'nahi', 'ના', 'નહીં', 'નહિ', 'नहीं', 'नही', 'नाही', 'ಇಲ್ಲ'],
-  unsure: ['unsure', 'not sure', 'i don’t know', "i don't know", 'ખબર નથી', 'પતા નથી', 'पता नहीं', 'मालूम नहीं', 'माहीत नाही', 'माहित नाही', 'ಗೊತ್ತಿಲ್ಲ'],
-  save: ['save answer', 'જવાબ સેવ કરો', 'जवाब सेव करो', 'जवाब सेव करें', 'उत्तर सेव करा', 'ಉತ್ತರ ಸೇವ್ ಮಾಡಿ'],
-  repeat: ['repeat question', 'પ્રશ્ન ફરી કહો', 'सवाल दोहराओ', 'सवाल दोहराएँ', 'प्रश्न पुन्हा सांगा', 'ಪ್ರಶ್ನೆ ಮತ್ತೆ ಹೇಳಿ'],
-  pause: ['pause interview', 'ઇન્ટરવ્યૂ થોભાવો', 'इंटरव्यू रोको', 'इंटरव्यू रोकें', 'इंटरव्ह्यू थांबवा', 'ಸಂದರ್ಶನ ನಿಲ್ಲಿಸಿ'],
-  skip: ['skip question', 'પ્રશ્ન છોડી દો', 'सवाल छोड़ दो', 'प्रश्न सोडा', 'ಪ್ರಶ್ನೆ ಬಿಡಿ']
-};
+const againPrompt = localized(
+  'Please say it again.',
+  'ફરી એક વાર બોલો.',
+  'फिर से बोलिए।',
+  'पुन्हा सांगा.',
+  'ಮತ್ತೊಮ್ಮೆ ಹೇಳಿ.'
+);
 
-export function speechCommand(text) {
-  const normalized = text.toLowerCase().replace(/[\p{P}\p{S}]/gu, ' ').replace(/\s+/g, ' ').trim();
-  return Object.keys(commands).find(key => commands[key].some(alias =>
-    alias.replace(/[\p{P}\p{S}]/gu, ' ') === normalized
-  ));
+const editPrompt = localized(
+  'That sounded like an editing instruction. Say the answer again.',
+  'એ સુધારાની સૂચના લાગી. જવાબ ફરી બોલો.',
+  'वह सुधार का निर्देश लगा। जवाब फिर से बोलिए।',
+  'ती दुरुस्तीची सूचना वाटली. उत्तर पुन्हा सांगा.',
+  'ಅದು ತಿದ್ದುಪಡಿಯ ಸೂಚನೆಯಂತೆ ಕೇಳಿಸಿತು. ಉತ್ತರವನ್ನು ಮತ್ತೆ ಹೇಳಿ.'
+);
+
+const pausedPrompt = localized(
+  'Paused. Press Resume to continue.',
+  'અટક્યા છીએ. આગળ વધવા Resume બટન દબાવો.',
+  'रुके हैं। आगे बढ़ने के लिए Resume बटन दबाइए।',
+  'थांबलो आहोत. पुढे जाण्यासाठी Resume बटन दाबा.',
+  'ನಿಲ್ಲಿಸಲಾಗಿದೆ. ಮುಂದುವರಿಸಲು Resume ಗುಂಡಿ ಒತ್ತಿ.'
+);
+
+const donePrompt = localized(
+  'Finished. Please check the marked rows.',
+  'પૂરું થયું. નિશાની કરેલી હરોળ તપાસો.',
+  'पूरा हो गया। निशान वाली पंक्तियाँ जाँच लीजिए।',
+  'पूर्ण झालं. खूण केलेल्या ओळी तपासा.',
+  'ಮುಗಿಯಿತು. ಗುರುತು ಮಾಡಿದ ಸಾಲುಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.'
+);
+
+// Every sentence the app says aloud, by key. tools/make_audio.py records exactly these.
+export function spokenLines(lang) {
+  const lines = {
+    intro: languages[lang].intro,
+    pick: pickerPrompt[lang],
+    again: againPrompt[lang],
+    edit: editPrompt[lang],
+    paused: pausedPrompt[lang],
+    done: donePrompt[lang]
+  };
+  for (const item of pack) {
+    lines[item.id] = item.prompts[lang];
+    for (const followup of Object.values(item.followups).flat()) lines[followup.id] = followup.prompts[lang];
+  }
+  return lines;
 }

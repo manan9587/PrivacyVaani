@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light">
   <meta name="robots" content="noindex, nofollow">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="description" content="A private voice interview that maps where hospital records are kept, who can see them, and where they go.">
+  <meta name="description" content="A voice interview that maps where hospital records are kept, who can see them, and where they go.">
   <title>Hospital Voice Tool</title>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.mjs"></script>
@@ -18,7 +18,7 @@
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         <span>Hospital Voice Tool</span>
       </button>
-      <span class="private-label"><span class="status-dot"></span> Private workspace</span>
+      <span class="private-label"><span class="status-dot"></span> Answers saved on this device</span>
     </div>
   </header>
   <main class="shell">
@@ -26,28 +26,34 @@
       <div class="setup-layout">
         <div class="setup-card">
           <p class="eyebrow">HOSPITAL DATA DISCOVERY</p>
-          <h1 id="setup-title" tabindex="-1">Set up an interview</h1>
-          <p class="intro">Choose a language and department. The tool asks one question at a time about how your team handles records.</p>
-          <form id="setup-form">
+          <h1 id="setup-title" tabindex="-1">Say where your records go</h1>
+          <p class="intro">The app asks one question at a time, aloud. Answer by speaking while you work. It writes the draft register.</p>
+          <form id="setup-form" novalidate>
             <fieldset class="language-field">
               <legend>Interview language</legend>
               <div id="languages" class="language-grid"></div>
             </fieldset>
             <label class="field">Department
-              <select name="department" id="department" required>
-                <option value="">Choose a department</option>
-              </select>
+              <select name="department" id="department" required></select>
             </label>
+            <fieldset class="mode-field">
+              <legend>How will you answer?</legend>
+              <label class="pick"><input type="radio" name="setup-mode" id="mode-mic-setup"> Microphone, hands free</label>
+              <label class="pick"><input type="radio" name="setup-mode" id="mode-type-setup"> Wispr Flow or keyboard</label>
+            </fieldset>
             <div class="name-grid">
-              <label class="field">Hospital name
-                <input type="text" name="hospital" placeholder="e.g. City Hospital" maxlength="120" required>
+              <label class="field">Hospital name (optional)
+                <input type="text" name="hospital" placeholder="Demo Hospital" maxlength="120">
               </label>
-              <label class="field">Respondent name
-                <input type="text" name="respondent" placeholder="e.g. Asha Shah" maxlength="120" required>
+              <label class="field">Your name (optional)
+                <input type="text" name="respondent" placeholder="Demo respondent" maxlength="120">
               </label>
             </div>
+            <p class="notice"><span id="voice-notice">Checking the speech service…</span>
+              Describe the process only. Do not say patient names, ID numbers or phone numbers.</p>
             <div class="form-action">
-              <button class="button primary" type="submit">Start interview</button>
+              <button class="button primary start" type="submit">Start interview</button>
+              <span class="speech-badge" id="speech-badge"></span>
             </div>
           </form>
         </div>
@@ -56,14 +62,14 @@
             <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </div>
           <div class="aside-body">
-            <h2>From interview to register</h2>
+            <h2>From talk to register</h2>
             <dl class="guide">
-              <div><dt>Hear the question</dt><dd>Listen in your language and answer by voice or typing.</dd></div>
-              <div><dt>Pause when needed</dt><dd>Resume in the same browser and browser profile.</dd></div>
-              <div><dt>Review the draft</dt><dd>Check what staff reported and download the register as a CSV.</dd></div>
+              <div><dt>It asks aloud</dt><dd>In your language, one short question at a time.</dd></div>
+              <div><dt>You just answer</dt><dd>It shows what it understood and moves on. Say “no” if it is wrong.</dd></div>
+              <div><dt>Problems rise to the top</dt><dd>The draft register lists what to check first.</dd></div>
             </dl>
           </div>
-          <p class="aside-note">Describe the process. Leave out patient names, IDs, phone numbers and case details.</p>
+          <p class="aside-note">A discovery aid for staff who know where records travel. It does not certify compliance.</p>
         </aside>
       </div>
       <section id="saved" class="saved" aria-labelledby="saved-title" hidden>
@@ -75,7 +81,7 @@
     <section id="interview" class="interview" hidden aria-labelledby="question-text">
       <div class="workspace-top">
         <div>
-          <button type="button" class="text-button" id="pause-button">Pause interview</button>
+          <button type="button" class="text-button" id="all-button">All interviews</button>
           <p id="interview-dept" class="workspace-context"></p>
         </div>
         <span class="save-chip" id="interview-save"></span>
@@ -86,38 +92,45 @@
       </div>
       <div class="question-card">
         <div class="question-meta"><span id="question-tag"></span><span id="question-id"></span></div>
-        <p class="opening-line" id="opening-line" lang="gu" hidden>હોસ્પિટલમાં કામ કરતા કરતા જવાબ આપો.</p>
+        <p class="opening-line" id="opening-line" hidden></p>
         <h1 id="question-text" tabindex="-1"></h1>
+        <p class="question-english" id="question-english"></p>
+        <p class="voice-state" id="voice-state" role="status" data-state="idle"></p>
         <div class="question-controls">
-          <button class="button secondary" type="button" id="replay-button">Play question</button>
-          <button class="button secondary" type="button" id="voice-button">Enable microphone</button>
+          <button class="button secondary" type="button" id="replay-button">Hear again</button>
+          <button class="button secondary" type="button" id="pause-button">Pause</button>
+          <span class="segment" role="group" aria-label="How you answer">
+            <button class="button secondary" type="button" id="mode-mic" aria-pressed="true">Microphone</button>
+            <button class="button secondary" type="button" id="mode-type" aria-pressed="false">Wispr Flow / keyboard</button>
+          </span>
+          <label class="toggle"><input type="checkbox" id="auto-advance" checked> Move on by itself</label>
         </div>
-        <div id="voice-options" class="voice-options" hidden>
-          <label class="toggle"><input type="checkbox" id="auto-listen"> Hands-free mode</label>
-          <p id="command-help"></p>
-        </div>
-        <p class="voice-state" id="voice-state" role="status"></p>
+        <p class="command-help" id="command-help"></p>
+        <p class="voice-note" id="voice-note" role="status"></p>
       </div>
       <form id="answer-form" class="answer-card">
         <div id="answer-choices" class="choices" hidden></div>
         <label for="answer-input" id="answer-label">Your answer</label>
-        <textarea id="answer-input" rows="3" maxlength="2400" placeholder="Speak or type your answer"></textarea>
-        <p class="field-help" id="answer-note">The transcript appears here. Check it before you save.</p>
+        <textarea id="answer-input" rows="3" maxlength="2400" placeholder="Your words appear here"></textarea>
+        <div class="chips" id="chips" aria-live="polite"></div>
+        <div class="countdown" id="countdown" aria-hidden="true"><i></i></div>
+        <p class="field-help" id="answer-note"></p>
         <div class="answer-actions">
           <button class="button quiet" type="button" id="previous-button">Previous</button>
-          <button class="button quiet" type="button" id="unknown-button">Unsure</button>
+          <button class="button quiet" type="button" id="redo-button">Say again</button>
+          <button class="button quiet" type="button" id="unknown-button">Not sure</button>
           <button class="button quiet" type="button" id="skip-button">Skip</button>
           <button class="button primary" type="submit" id="save-answer">Save answer</button>
         </div>
       </form>
       <div class="interview-footer">
-        <button type="button" class="text-button" id="review-button">Review register so far</button>
+        <button type="button" class="text-button" id="review-button">Finish and review</button>
         <span>Leave out patient identifiers.</span>
       </div>
     </section>
 
     <section id="register" class="register" hidden aria-labelledby="register-title">
-      <div class="workspace-top">
+      <div class="workspace-top no-print">
         <button type="button" class="text-button" id="register-home">All interviews</button>
         <span class="save-chip" id="register-save"></span>
       </div>
@@ -126,12 +139,13 @@
         <h1 id="register-title" tabindex="-1">Draft data handling register</h1>
         <p id="register-scope">For discovery and review only. Does not certify compliance.</p>
         <dl class="register-meta" id="register-meta"></dl>
-        <div class="register-actions">
+        <div class="register-actions no-print">
           <button class="button primary" type="button" id="export-button">Download CSV</button>
+          <button class="button secondary" type="button" id="print-button">Print</button>
           <button class="button secondary" type="button" id="continue-button">Continue interview</button>
         </div>
       </div>
-      <p class="register-note">Confirm the reported details and fill any gaps before using this register.</p>
+      <p class="register-note" id="register-summary"></p>
       <div id="register-rows" class="register-rows"></div>
     </section>
 
@@ -139,17 +153,6 @@
     <footer class="site-footer"><span>Hospital Voice Tool</span><span>For discovery and review</span></footer>
   </main>
 
-  <dialog id="voice-dialog">
-    <form method="dialog">
-      <h2>Enable browser dictation</h2>
-      <p>Your browser may send audio to its speech recognition provider. This app saves the answer text locally and does not record audio. Leave out patient details and avoid capturing nearby conversations.</p>
-      <p>You can also type or use Wispr Flow or your device’s dictation in the answer box.</p>
-      <div class="dialog-actions">
-        <button class="button secondary" value="cancel">Cancel</button>
-        <button class="button primary" value="enable">Enable microphone</button>
-      </div>
-    </form>
-  </dialog>
   <dialog id="delete-dialog">
     <form method="dialog">
       <h2>Delete this interview?</h2>

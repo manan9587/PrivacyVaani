@@ -1,8 +1,11 @@
-import { answerLabels, departments, languages, pickerPrompt, speechCommand, voiceHelp } from './pack.mjs';
+import { answerLabels, departments, languages, spokenLines, voiceHelp } from './pack.mjs';
 import {
   createCsv, draftScope, draftTitle, newInterview, progressOf, questionsFor, readInterviews,
   recordAnswer, redactIdentifiers, registerFor, removeInterview, saveInterview, storageKey
 } from './model.mjs';
+import { clean, commandIn, hasDone, interpret, isBare, isEditCommand, stripDone, termsIn, ynDetail } from './voice.mjs';
+import { browserCanListen, createEars } from './ears.mjs';
+import { createMouth } from './mouth.mjs';
 
 const byId = id => document.getElementById(id);
 const setup = byId('setup');
@@ -13,24 +16,47 @@ const answerForm = byId('answer-form');
 const answerInput = byId('answer-input');
 const questionText = byId('question-text');
 const choices = byId('answer-choices');
-const voiceButton = byId('voice-button');
+const chips = byId('chips');
+const countdown = byId('countdown');
 const voiceState = byId('voice-state');
-const autoListen = byId('auto-listen');
-const voiceDialog = byId('voice-dialog');
+const voiceNote = byId('voice-note');
+const autoAdvance = byId('auto-advance');
+const pauseButton = byId('pause-button');
 const deleteDialog = byId('delete-dialog');
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+const CONFIRM_MS = 3000;
+const STATE_TEXT = {
+  speaking: 'Asking…',
+  listening: 'Listening. Speak now.',
+  hearing: 'Hearing you…',
+  working: 'Writing it down…',
+  confirm: 'Moving on in 3 seconds. Say “no” to change it.',
+  typing: 'Taking your words. It moves on after a pause.',
+  review: 'Check the answer, then press Save.',
+  ready: 'Speak with Wispr Flow into the box, or type.',
+  paused: 'Paused. Nothing is being heard.',
+  idle: ''
+};
+
+const ears = createEars();
+const mouth = createMouth();
 
 let interview;
 let current;
-let choice;
+let choice = '';
+let pending = null;       // the answer waiting in the correction window
 let deletionTarget;
-let voiceEnabled = false;
-let recognition;
-let retryTimer;
-let emptyVoiceRuns = 0;
-let playback = 0;
 let storageProblem = '';
-let opening = false;
+let speechService = 'none'; // 'server', 'browser' or 'none'
+let micOpen = false;
+let inputMode = 'mic';
+let paused = false;
+let turn = 0;             // work started in an earlier turn is ignored
+let misses = 0;
+let silences = 0;
+let additions = 0;
+let typeTimer;
+let confirmTimer;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -51,12 +77,10 @@ function announce(message) {
   byId('global-status').hidden = !message;
 }
 
-function moveTo(view, heading, focus = true) {
+function moveTo(view, heading) {
   for (const section of [setup, interviewView, registerView]) section.hidden = section !== view;
-  if (focus) {
-    heading.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
-  }
+  window.scrollTo(0, 0);
+  heading?.focus({ preventScroll: true });
 }
 
 function showSaveStatus() {
@@ -74,10 +98,111 @@ function persist() {
   } catch (error) {
     storageProblem = error.message.startsWith('This interview changed') ? error.message :
       'This browser could not save progress. Keep this tab open and download the register before leaving.';
+    announce(storageProblem);
   }
-  announce(storageProblem);
   showSaveStatus();
 }
+
+// ---- which speech service ----
+
+async function detectSpeech() {
+  let server = false;
+  let keyMissing = false;
+  try {
+    const reply = await fetch('api/status');
+    if (reply.ok) {
+      server = (await reply.json()).stt;
+      keyMissing = !server;
+    }
+  } catch { /* a static host has no API: the browser's own speech is used */ }
+  speechService = server ? 'server' : browserCanListen() ? 'browser' : 'none';
+
+  byId('speech-badge').textContent = server ? 'Speech service: Google Gemini' :
+    (keyMissing ? 'Gemini key not set. ' : '') +
+    (speechService === 'browser' ? 'Using this browser’s speech recognition.' : 'This browser cannot listen.');
+  byId('voice-notice').textContent = server
+    ? 'With the microphone on, your speech is sent to Google Gemini to be turned into text. This app keeps no audio.'
+    : speechService === 'browser'
+      ? 'With the microphone on, your speech may be sent to your browser’s speech provider. This app keeps no audio.'
+      : 'Use Wispr Flow, device dictation or the keyboard.';
+  if (speechService === 'none') chooseMode('type');
+  byId('mode-mic-setup').disabled = speechService === 'none';
+}
+
+function chooseMode(mode) {
+  inputMode = mode;
+  byId('mode-mic-setup').checked = mode === 'mic';
+  byId('mode-type-setup').checked = mode === 'type';
+  byId('mode-mic').setAttribute('aria-pressed', String(mode === 'mic'));
+  byId('mode-type').setAttribute('aria-pressed', String(mode === 'type'));
+}
+
+async function openMic() {
+  if (micOpen) return true;
+  try {
+    await ears.prepare(speechService);
+    micOpen = true;
+  } catch (error) {
+    chooseMode('type');
+    announce(error.name === 'NotAllowedError'
+      ? 'Microphone permission was refused. Use Wispr Flow or type.'
+      : (error.message || 'The microphone could not be opened.') + ' Use Wispr Flow or type.');
+  }
+  return micOpen;
+}
+
+function closeMic() {
+  ears.release();
+  micOpen = false;
+}
+
+// ---- small screen helpers ----
+
+function setState(name) {
+  voiceState.textContent = STATE_TEXT[name];
+  voiceState.dataset.state = name;
+}
+
+function focusBox() {
+  // On a phone, focusing the box opens the keyboard over the question, so only do it in keyboard mode.
+  if (inputMode === 'type' || !window.matchMedia('(pointer: coarse)').matches) {
+    answerInput.focus({ preventScroll: true });
+  }
+}
+
+function startCountdown() {
+  countdown.classList.remove('run');
+  void countdown.offsetWidth; // restart the animation
+  countdown.classList.add('run');
+}
+
+function stopCountdown() {
+  countdown.classList.remove('run');
+}
+
+// Stop everything in progress: voice out, listening, timers.
+function halt() {
+  turn++;
+  clearTimeout(typeTimer);
+  clearTimeout(confirmTimer);
+  ears.cancel();
+  mouth.stop();
+  stopCountdown();
+}
+
+function showChips(answer) {
+  chips.replaceChildren();
+  if (!answer || !current) return;
+  const labels = answerLabels[interview.language];
+  const add = (text, kind) => chips.append(element('span', text, 'chip' + (kind ? ' ' + kind : '')));
+  if (answer.status === 'unsure') add(labels[2], 'warn');
+  else if (current.type === 'yes-no') add(labels[answer.choice === 'yes' ? 0 : 1], 'main');
+  for (const term of termsIn(answer.text)) add(term);
+  if (redactIdentifiers(answer.text) !== answer.text) add('Number hidden', 'warn');
+  if (answer.flag) add(answer.flag, 'warn');
+}
+
+// ---- saved interviews ----
 
 function updateSaved() {
   const list = byId('saved-list');
@@ -93,15 +218,15 @@ function updateSaved() {
     const row = element('div', '', 'saved-row');
     const identity = element('div');
     identity.append(element('strong', session.hospital + ' · ' + session.respondent));
-    const { starters, handled, pending } = progressOf(session);
+    const { starters, handled, pending: open } = progressOf(session);
     const hasDraft = Boolean(session.drafts[session.current]);
     const status = hasDraft ? 'Unfinished answer saved' :
-      pending ? handled + ' of ' + starters + ' starter questions reviewed' : 'Ready for review';
+      open ? handled + ' of ' + starters + ' starter questions reviewed' : 'Ready for review';
     identity.append(element('span', [
       departments[session.department], languages[session.language].english, status
     ].join(' · '), 'saved-detail'));
     const actions = element('div', '', 'saved-actions');
-    actions.append(button(pending || hasDraft ? 'Resume' : 'Open register', () => openSession(session.id)));
+    actions.append(button(open || hasDraft ? 'Resume' : 'Open register', () => openSession(session.id)));
     const deleteButton = button('Delete', () => promptDelete(session), 'quiet');
     deleteButton.setAttribute('aria-label', 'Delete interview for ' + session.respondent);
     actions.append(deleteButton);
@@ -111,17 +236,18 @@ function updateSaved() {
 }
 
 function showHome() {
-  stopVoice();
-  voiceEnabled = false;
-  autoListen.checked = false;
+  halt();
+  closeMic();
   interview = undefined;
   current = undefined;
+  pending = null;
   announce(storageProblem);
   updateSaved();
   moveTo(setup, byId('setup-title'));
 }
 
 function openSession(id) {
+  mouth.unlock();
   try {
     interview = readInterviews().find(session => session.id === id);
   } catch {
@@ -138,9 +264,8 @@ function openSession(id) {
     return;
   }
   const path = questionsFor(interview);
-  const next = path.find(question => question.id === interview.current) ||
-    path.find(question => !interview.answers[question.id]);
-  showQuestion(next);
+  showQuestion(path.find(question => question.id === interview.current) ||
+    path.find(question => !interview.answers[question.id]));
 }
 
 function promptDelete(session) {
@@ -151,60 +276,14 @@ function promptDelete(session) {
   deleteDialog.showModal();
 }
 
-deleteDialog.addEventListener('close', () => {
-  if (deleteDialog.returnValue !== 'delete' || !deletionTarget) return;
-  try {
-    removeInterview(deletionTarget);
-    updateSaved();
-    announce('Interview deleted from this browser.');
-  } catch {
-    announce('This browser could not delete the saved interview.');
-  }
-  deletionTarget = undefined;
-});
+// ---- the interview loop: ask, listen, show, move on ----
 
-for (const [id, details] of Object.entries(languages)) {
-  const label = element('label', '', 'language-option');
-  const input = element('input');
-  input.type = 'radio';
-  input.name = 'language';
-  input.value = id;
-  input.required = true;
-  const display = element('span');
-  const nativeName = element('b', details.name);
-  nativeName.lang = id;
-  display.append(nativeName, element('small', details.english));
-  label.append(input, display);
-  byId('languages').append(label);
-}
-for (const [id, name] of Object.entries(departments)) {
-  byId('department').append(new Option(name, id));
-}
-
-for (const name of ['hospital', 'respondent']) {
-  setupForm.elements[name].addEventListener('input', event => event.target.setCustomValidity(''));
-}
-
-setupForm.addEventListener('submit', event => {
-  event.preventDefault();
-  const data = Object.fromEntries(new FormData(setupForm));
-  for (const name of ['hospital', 'respondent']) {
-    data[name] = data[name].trim();
-    if (!data[name]) {
-      setupForm.elements[name].setCustomValidity('Please enter a name.');
-      setupForm.elements[name].reportValidity();
-      return;
-    }
-  }
-  interview = newInterview(data);
-  setupForm.reset();
-  showQuestion(questionsFor(interview)[0], { intro: true });
-});
-
-function showQuestion(question, { intro = false } = {}) {
-  stopVoice();
+async function showQuestion(question, { intro = false } = {}) {
+  halt();
   current = question;
-  opening = intro;
+  pending = null;
+  paused = false;
+  misses = silences = additions = 0;
   interview.mode = 'interview';
   interview.current = question.id;
   const path = questionsFor(interview);
@@ -220,23 +299,26 @@ function showQuestion(question, { intro = false } = {}) {
   byId('question-id').textContent = question.id;
   questionText.textContent = question.prompts[locale];
   questionText.lang = locale;
+  byId('question-english').textContent = locale === 'en' ? '' : question.prompts.en;
+  byId('opening-line').textContent = languages[locale].intro;
+  byId('opening-line').lang = locale;
   byId('opening-line').hidden = !intro;
   byId('previous-button').disabled = path[0].id === question.id;
   byId('unknown-button').hidden = question.type === 'yes-no';
   byId('unknown-button').textContent = labels[2];
-  byId('unknown-button').lang = locale;
   byId('skip-button').textContent = labels[3];
-  byId('skip-button').lang = locale;
   byId('answer-label').textContent = question.type === 'yes-no' ? 'Add detail if needed' : 'Your answer';
   byId('command-help').textContent = voiceHelp[locale];
   byId('command-help').lang = locale;
+  pauseButton.textContent = 'Pause';
+  voiceNote.textContent = '';
 
   const draft = interview.drafts[question.id];
   const saved = interview.answers[question.id];
   choice = draft?.choice ?? (saved?.status === 'unsure' ? 'unsure' : saved?.choice) ?? '';
   answerInput.value = draft?.text ?? saved?.text ?? '';
-  byId('answer-note').textContent = 'Use the answer box for typing, device dictation or Wispr Flow.';
   answerInput.lang = locale;
+  byId('answer-note').textContent = 'Leave out patient names, ID numbers and phone numbers.';
   choices.replaceChildren();
   choices.hidden = question.type !== 'yes-no';
   if (!choices.hidden) {
@@ -247,11 +329,232 @@ function showQuestion(question, { intro = false } = {}) {
       choices.append(control);
     }
   }
+  showChips(null);
   updateAnswerControls();
-  updateVoiceControls();
   persist();
-  moveTo(interviewView, questionText);
-  playQuestion({ intro });
+  moveTo(interviewView);
+  focusBox();
+
+  const mine = turn;
+  if (inputMode === 'mic' && !micOpen) await openMic();
+  if (mine === turn) ask({ intro });
+}
+
+async function say(keys) {
+  const locale = interview.language;
+  const lines = spokenLines(locale);
+  const played = await mouth.say(keys.map(key => ({ key, text: lines[key], lang: locale })));
+  return played;
+}
+
+async function ask({ intro = false } = {}) {
+  halt();
+  const mine = turn;
+  setState('speaking');
+  const played = await say(intro ? ['intro', current.id] : [current.id]);
+  if (mine !== turn) return;
+  if (!played) {
+    voiceNote.textContent = 'This device could not speak ' + languages[interview.language].english +
+      '. Read the question above.';
+  }
+  listen();
+}
+
+async function retry(key) {
+  halt();
+  const mine = turn;
+  setState('speaking');
+  await say([key]);
+  if (mine === turn) listen();
+}
+
+async function listen() {
+  if (!current) return;
+  if (paused) return setState('paused');
+  if (inputMode !== 'mic' || !micOpen) {
+    setState('ready');
+    focusBox();
+    return;
+  }
+  const mine = turn;
+  mouth.beep();
+  setState('listening');
+  const result = await ears.listen({
+    locale: languages[interview.language].locale,
+    onSpeech: () => mine === turn && setState('hearing'),
+    onWorking: () => mine === turn && setState('working')
+  });
+  if (mine !== turn || result.cancelled) return;
+  if (result.error) return micFailed(result.error);
+  if (!result.text) {
+    // Nobody answered: ask once more, then wait. A question is never skipped for silence.
+    if (++silences >= 2) return pause();
+    return ask();
+  }
+  silences = 0;
+  hear(result.text);
+}
+
+function micFailed(message) {
+  halt();
+  closeMic();
+  chooseMode('type');
+  announce(message + ' Use Wispr Flow or type instead.');
+  setState('ready');
+  focusBox();
+}
+
+const skipped = () => ({ status: 'skipped', choice: '', text: '' });
+
+function answerFrom(status, chosen, text, flag = '') {
+  return status === 'unsure' || chosen === 'unsure'
+    ? { status: 'unsure', choice: '', text, flag }
+    : { status, choice: chosen, text, flag };
+}
+
+// What was said (by voice, or typed into the box) in answer to the current question.
+function hear(text, fromBox = false) {
+  halt();
+  const result = interpret(current, text);
+  if (fromBox && result.kind !== 'answer' && result.kind !== 'unsure') answerInput.value = '';
+  switch (result.kind) {
+    case 'empty': return listen();
+    case 'save': return pending || fromControls() ? commit() : listen();
+    case 'skip': return commit(skipped());
+    case 'repeat': return ask();
+    case 'back': return previous();
+    case 'pause': return pause();
+    case 'finish': return showRegister();
+    case 'editCommand':
+      return ++misses >= 3 ? commit(skipped()) : retry('edit');
+    case 'notUnderstood':
+      if (++misses >= 2) {
+        return propose(answerFrom('unsure', '', result.text, 'Yes or no was not understood. Ask again.'));
+      }
+      return retry('pick');
+    case 'unsure':
+      return propose(answerFrom('unsure', '', result.text));
+    default:
+      return propose(answerFrom('answered', result.choice, result.text, result.flag));
+  }
+}
+
+// Show what was understood and give a short window to correct it. Silence means it is right.
+function propose(answer) {
+  pending = answer;
+  if (current.type === 'yes-no') choice = answer.status === 'unsure' ? 'unsure' : answer.choice;
+  answerInput.value = redactIdentifiers(answer.text);
+  interview.drafts[current.id] = { text: answerInput.value, choice };
+  persist();
+  updateAnswerControls();
+  showChips(answer);
+  confirmAnswer();
+}
+
+async function confirmAnswer() {
+  clearTimeout(confirmTimer);
+  if (!autoAdvance.checked) return setState('review');
+  const mine = turn;
+  setState('confirm');
+  startCountdown();
+  if (inputMode !== 'mic' || !micOpen) {
+    confirmTimer = setTimeout(() => mine === turn && commit(), CONFIRM_MS);
+    return;
+  }
+  const result = await ears.listen({
+    locale: languages[interview.language].locale,
+    maxWait: CONFIRM_MS,
+    onSpeech: () => {
+      if (mine !== turn) return;
+      stopCountdown();
+      setState('hearing');
+    },
+    onWorking: () => mine === turn && setState('working')
+  });
+  if (mine !== turn || result.cancelled) return;
+  if (result.error) return micFailed(result.error);
+  if (!result.text) return commit();
+  correct(result.text);
+}
+
+// Something was said during the correction window.
+function correct(text) {
+  halt();
+  const said = clean(stripDone(text));
+  if (!said || isBare(said, 'filler')) return confirmAnswer();
+  if (isBare(said, 'ok')) return commit();
+  switch (commandIn(said)) {
+    case 'save': return commit();
+    case 'repeat': return showQuestion(current);
+    case 'back': return previous();
+    case 'pause': return pause();
+    case 'skip': return commit(skipped());
+    case 'finish': return showRegister();
+  }
+  if (isEditCommand(said)) return redo();
+  if (++additions > 3) return commit(); // a noisy room must not hold the interview for ever
+  if (current.type === 'yes-no') {
+    const detail = ynDetail(said);
+    if (detail.value) {
+      return propose(answerFrom('answered', detail.value, said,
+        detail.conflict ? 'Both yes and no were said. The last one was taken.' : ''));
+    }
+    return propose({ ...pending, text: (pending.text + ' ' + said).trim() });
+  }
+  if (isBare(said, 'reject')) return redo();
+  // A pause splits one answer into pieces: join them.
+  return propose(answerFrom('answered', '', (pending.text + ' ' + said).trim(), pending.flag));
+}
+
+function redo() {
+  halt();
+  pending = null;
+  choice = '';
+  answerInput.value = '';
+  delete interview.drafts[current.id];
+  persist();
+  showChips(null);
+  updateAnswerControls();
+  retry('again');
+}
+
+function fromControls() {
+  const text = answerInput.value.trim();
+  if (current.type === 'yes-no') return choice ? answerFrom('answered', choice, text) : null;
+  return text ? answerFrom('answered', '', text) : null;
+}
+
+function commit(answer) {
+  answer ||= pending || fromControls();
+  if (!answer) {
+    voiceNote.textContent = current.type === 'yes-no' ? 'Choose yes, no or not sure first.' : 'Give an answer first.';
+    return;
+  }
+  halt();
+  const fromId = current.id;
+  recordAnswer(interview, current, answer);
+  pending = null;
+  const path = questionsFor(interview);
+  const position = path.findIndex(question => question.id === fromId);
+  const next = path[position + 1] || path.find(question => !interview.answers[question.id]);
+  if (next) showQuestion(next);
+  else showRegister({ spoken: true });
+}
+
+function previous() {
+  const path = questionsFor(interview);
+  const back = path[path.findIndex(question => question.id === current.id) - 1];
+  if (back) showQuestion(back);
+  else ask();
+}
+
+function pause() {
+  if (!current) return;
+  halt();
+  paused = true;
+  pauseButton.textContent = 'Resume';
+  setState('paused');
+  say(['paused']);
 }
 
 function updateAnswerControls() {
@@ -261,282 +564,58 @@ function updateAnswerControls() {
   byId('save-answer').disabled = current.type === 'yes-no' ? !choice : !answerInput.value.trim();
 }
 
-function changeChoice(value) {
-  choice = value;
-  checkpoint();
-}
-
 function checkpoint() {
-  if (!current) return;
   const text = redactIdentifiers(answerInput.value);
   interview.drafts[current.id] = { text, choice };
-  const redacted = text !== answerInput.value;
-  byId('answer-note').textContent = redacted
-    ? 'A possible identifier will be masked in the saved copy.'
-    : 'Check your answer before saving.';
+  byId('answer-note').textContent = text !== answerInput.value
+    ? 'A possible identifier will be hidden in the saved copy.'
+    : 'Leave out patient names, ID numbers and phone numbers.';
   updateAnswerControls();
   persist();
 }
 
-answerInput.addEventListener('input', checkpoint);
-
-function submitAnswer(status) {
-  const text = answerInput.value.trim();
-  if (!status && (current.type === 'yes-no' ? !choice : !text)) {
-    voiceState.textContent = current.type === 'yes-no' ? pickerPrompt[interview.language] : 'Give an answer first.';
-    return;
-  }
-  const answerStatus = status || (choice === 'unsure' ? 'unsure' : 'answered');
-  const answer = {
-    status: answerStatus,
-    choice: answerStatus === 'answered' && current.type === 'yes-no' ? choice : '',
-    text: answerStatus === 'skipped' ? '' : text
-  };
-  const fromId = current.id;
-  recordAnswer(interview, current, answer);
-  const path = questionsFor(interview);
-  const position = path.findIndex(question => question.id === fromId);
-  const next = path[position + 1] || path.find(question => !interview.answers[question.id]);
-  if (next) showQuestion(next);
-  else showRegister();
-}
-
-answerForm.addEventListener('submit', event => {
-  event.preventDefault();
-  submitAnswer();
-});
-
-function playQuestion({ intro = false } = {}) {
-  stopVoice();
-  const ticket = playback;
-  const key = interview.language;
-  const prompts = [];
-  if (intro) {
-    prompts.push({ text: languages.gu.intro, lang: 'gu' });
-    if (key !== 'gu') prompts.push({ text: languages[key].intro, lang: key });
-  }
-  const prompt = current.prompts[key] + (current.type === 'yes-no' && autoListen.checked ? ' ' + pickerPrompt[key] : '');
-  prompts.push({ text: prompt, lang: key });
-  let failed = false;
-
-  function afterPlayback() {
-    if (ticket !== playback || interviewView.hidden || document.hidden) return;
-    voiceState.textContent = failed
-      ? 'Some prompts could not play. Check that your device has a ' +
-        languages[key].english + ' voice, or read the question above.'
-      : '';
-    if (voiceEnabled && autoListen.checked) startListening();
-  }
-
-  function speakNext() {
-    if (ticket !== playback) return;
-    const line = prompts.shift();
-    if (!line) {
-      afterPlayback();
-      return;
-    }
-    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
-      failed = true;
-      speakNext();
-      return;
-    }
-    const utterance = new SpeechSynthesisUtterance(spokenTerms(line.text, line.lang));
-    utterance.lang = languages[line.lang].locale;
-    const voices = speechSynthesis.getVoices();
-    const compatible = voices.filter(voice => voice.lang.toLowerCase().split(/[-_]/)[0] === line.lang);
-    utterance.voice = compatible.find(voice => voice.localService) ?? compatible[0] ?? null;
-    if (!utterance.voice && voices.length) {
-      failed = true;
-      speakNext();
-      return;
-    }
-    utterance.rate = 0.9;
-    utterance.onend = () => {
-      clearTimeout(watchdog);
-      speakNext();
-    };
-    utterance.onerror = () => {
-      clearTimeout(watchdog);
-      failed = true;
-      speakNext();
-    };
-    const watchdog = setTimeout(() => {
-      if (ticket !== playback) return;
-      utterance.onend = null;
-      utterance.onerror = null;
-      speechSynthesis.cancel();
-      failed = true;
-      speakNext();
-    }, 14000);
-    speechSynthesis.speak(utterance);
-  }
-  voiceState.textContent = 'Playing question…';
-  speakNext();
-}
-
-const workTerms = {
-  gu: { H1: 'એચ વન', OPD: 'ઓ પી ડી', TPA: 'ટી પી એ', ABHA: 'આભા', register: 'રજિસ્ટર', prescription: 'પ્રિસ્ક્રિપ્શન', WhatsApp: 'વોટ્સએપ' },
-  hi: { H1: 'एच वन', OPD: 'ओ पी डी', TPA: 'टी पी ए', ABHA: 'आभा', register: 'रजिस्टर', prescription: 'प्रिस्क्रिप्शन', WhatsApp: 'व्हाट्सऐप' },
-  mr: { H1: 'एच वन', OPD: 'ओ पी डी', TPA: 'टी पी ए', ABHA: 'आभा', register: 'रजिस्टर', prescription: 'प्रिस्क्रिप्शन', WhatsApp: 'व्हॉट्सॲप' },
-  kn: { H1: 'ಎಚ್ ವನ್', OPD: 'ಓ ಪಿ ಡಿ', TPA: 'ಟಿ ಪಿ ಎ', ABHA: 'ಆಭಾ', register: 'ರಿಜಿಸ್ಟರ್', prescription: 'ಪ್ರಿಸ್ಕ್ರಿಪ್ಷನ್', WhatsApp: 'ವಾಟ್ಸಾಪ್' }
-};
-
-function spokenTerms(text, lang) {
-  return text.replace(/\b(H1|OPD|TPA|ABHA|register|prescription|WhatsApp)\b/gi, key =>
-    workTerms[lang][key] || workTerms[lang][key.toLowerCase()] || workTerms[lang].WhatsApp
-  );
-}
-
-function updateVoiceControls() {
-  voiceButton.disabled = !SpeechRecognition;
-  voiceButton.textContent = recognition ? 'Stop listening' : voiceEnabled ? 'Speak answer' : 'Enable microphone';
-  byId('voice-options').hidden = !voiceEnabled;
-  if (!SpeechRecognition) {
-    voiceButton.title = 'Try device dictation or type in the answer box.';
-    voiceButton.textContent = 'Browser microphone unavailable';
-  }
-}
-
-function stopVoice() {
-  playback++;
-  window.speechSynthesis?.cancel();
-  clearTimeout(retryTimer);
-  if (recognition) {
-    const session = recognition;
-    recognition = undefined;
-    session.abort();
-  }
-  voiceState.textContent = '';
-  updateVoiceControls();
-}
-
-function handleTranscript(transcript) {
-  const action = speechCommand(transcript);
-  if (action === 'repeat') {
-    playQuestion();
-    return;
-  }
-  if (action === 'pause') {
-    showHome();
-    return;
-  }
-  if (action === 'skip' || action === 'save') {
-    submitAnswer(action === 'skip' ? 'skipped' : undefined);
-    return;
-  }
-  if (current.type === 'yes-no' && ['yes', 'no', 'unsure'].includes(action)) {
-    changeChoice(action);
-    return;
-  }
-  if (current.type === 'text' && action === 'unsure') {
-    submitAnswer('unsure');
-    return;
-  }
-  answerInput.value = [answerInput.value.trimEnd(), transcript.trim()].filter(Boolean).join(' ').slice(0, 2400);
+function changeChoice(value) {
+  halt();
+  choice = value;
   checkpoint();
-  if (current.type === 'yes-no' && !choice) voiceState.textContent = pickerPrompt[interview.language];
+  pending = fromControls();
+  showChips(pending);
+  confirmAnswer();
 }
 
-function startListening() {
-  if (!SpeechRecognition || recognition || !current || interviewView.hidden || document.hidden) return;
-  const session = new SpeechRecognition();
-  recognition = session;
-  session.lang = languages[interview.language].locale;
-  session.continuous = autoListen.checked;
-  session.interimResults = false;
-  let received = false;
-  let retry = true;
-  session.onstart = () => {
-    if (recognition === session) voiceState.textContent = 'Listening…';
-  };
-  session.onresult = event => {
-    if (recognition !== session) return;
-    for (let index = event.resultIndex; index < event.results.length; index++) {
-      if (recognition !== session) break;
-      if (event.results[index].isFinal) {
-        received = true;
-        emptyVoiceRuns = 0;
-        handleTranscript(event.results[index][0].transcript);
-      }
-    }
-  };
-  session.onerror = event => {
-    if (recognition !== session) return;
-    if (event.error === 'no-speech') {
-      voiceState.textContent = 'No speech detected. Try again or type your answer.';
-      return;
-    }
-    retry = false;
-    autoListen.checked = false;
-    voiceState.textContent = ['not-allowed', 'service-not-allowed'].includes(event.error)
-      ? 'Microphone permission is unavailable. You can type or use device dictation.'
-      : 'Browser dictation is unavailable. You can type or use device dictation.';
-  };
-  session.onend = () => {
-    if (recognition !== session) return;
-    recognition = undefined;
-    updateVoiceControls();
-    if (!retry) return;
-    if (!received) emptyVoiceRuns++;
-    voiceState.textContent = received ? 'Dictation ready to review.' : 'No speech detected.';
-    if (autoListen.checked && emptyVoiceRuns < 3) retryTimer = setTimeout(startListening, 400);
-    else if (autoListen.checked) {
-      autoListen.checked = false;
-      voiceState.textContent = 'Microphone paused. Select Speak answer to try again.';
-    }
-  };
-  try {
-    session.start();
-    updateVoiceControls();
-  } catch {
-    recognition = undefined;
-    autoListen.checked = false;
-    voiceState.textContent = 'Browser dictation could not start. You can type or use device dictation.';
-    updateVoiceControls();
+// Words arriving in the box: Wispr Flow, device dictation or the keyboard.
+answerInput.addEventListener('input', () => {
+  if (!current) return;
+  halt(); // the person is writing: stop the app's own microphone and voice
+  pending = null;
+  showChips(null);
+  checkpoint();
+  if (!autoAdvance.checked) return setState('review');
+  setState('typing');
+  const mine = turn;
+  typeTimer = setTimeout(() => mine === turn && closeTyped(), hasDone(answerInput.value) ? 400 : 2500);
+});
+
+function closeTyped() {
+  const text = stripDone(answerInput.value);
+  if (!text.trim()) return setState('ready');
+  answerInput.value = text;
+  // Detail typed after a Yes or No button is detail, not a new yes or no.
+  if (current.type === 'yes-no' && choice && !ynDetail(text).value && !commandIn(text)) {
+    pending = fromControls();
+    showChips(pending);
+    return confirmAnswer();
   }
+  hear(text, true);
 }
 
-voiceButton.addEventListener('click', () => {
-  if (!voiceEnabled) {
-    voiceDialog.returnValue = '';
-    voiceDialog.showModal();
-    return;
-  }
-  if (recognition) {
-    autoListen.checked = false;
-    stopVoice();
-    voiceState.textContent = 'Microphone paused.';
-    return;
-  }
-  stopVoice();
-  emptyVoiceRuns = 0;
-  startListening();
-});
+// ---- the register ----
 
-voiceDialog.addEventListener('close', () => {
-  if (voiceDialog.returnValue !== 'enable' || interviewView.hidden) return;
-  voiceEnabled = true;
-  stopVoice();
-  emptyVoiceRuns = 0;
-  startListening();
-});
-
-autoListen.addEventListener('change', () => {
-  stopVoice();
-  emptyVoiceRuns = 0;
-  if (autoListen.checked) startListening();
-});
-
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden || interviewView.hidden) return;
-  autoListen.checked = false;
-  stopVoice();
-});
-
-function showRegister() {
-  stopVoice();
-  autoListen.checked = false;
+function showRegister({ spoken = false } = {}) {
+  halt();
+  closeMic();
   current = undefined;
+  pending = null;
   interview.mode = 'register';
   const path = questionsFor(interview);
   const unanswered = path.find(question => !interview.answers[question.id]);
@@ -548,37 +627,51 @@ function showRegister() {
   for (const [label, value] of [
     ['Hospital', interview.hospital], ['Respondent', interview.respondent],
     ['Department', departments[interview.department]], ['Language', languages[interview.language].english],
-    ['Interview status', unanswered ? 'In progress' : 'Reviewed all questions']
+    ['Date', new Date(interview.updatedAt).toLocaleDateString('en-IN')],
+    ['Interview status', unanswered ? 'In progress' : 'All questions covered']
   ]) {
     const block = element('div');
     block.append(element('dt', label), element('dd', value));
     metadata.append(block);
   }
+
+  const register = registerFor(interview);
+  const flags = register.flatMap(row => row.items).map(item => item.flag).filter(Boolean);
+  const toCheck = flags.filter(flag => flag.level === 'check').length;
+  byId('register-summary').textContent = flags.length
+    ? `${toCheck} to check and ${flags.length - toCheck} still missing. They are listed first.`
+    : 'Nothing was flagged. A person should still confirm the reported details.';
+
   const rows = byId('register-rows');
   rows.replaceChildren();
-  for (const row of registerFor(interview)) {
+  for (const row of register) {
     const card = element('article', '', 'record-card');
     card.append(element('h2', row.record));
     for (const item of row.items) {
-      const line = element('div', '', 'register-item');
+      const line = element('div', '', 'register-item' + (item.flag ? ' flag-' + item.flag.level : ''));
       const title = element('div');
       title.append(element('h3', item.topic), element('small', item.id + ' · ' + item.status));
-      const reported = element('p', item.response || item.status, item.status === 'Reported' ? 'reported' : 'gap');
-      const edit = button(item.status === 'Unanswered' ? 'Answer' : 'Edit', () => showQuestion(
-        questionsFor(interview).find(question => question.id === item.id)
-      ), 'quiet');
+      const body = element('div');
+      body.append(element('p', item.response || item.status, item.status === 'Reported' ? 'reported' : 'gap'));
+      if (item.flag) body.append(element('p', item.flag.text, 'flag-text'));
+      const edit = button(item.status === 'Unanswered' ? 'Answer' : 'Edit', () => {
+        mouth.unlock();
+        showQuestion(questionsFor(interview).find(question => question.id === item.id));
+      }, 'quiet');
       edit.setAttribute('aria-label', edit.textContent + ' ' + item.id + ' ' + item.topic);
-      line.append(title, reported, edit);
+      line.append(title, body, edit);
       card.append(line);
     }
     rows.append(card);
   }
   byId('continue-button').hidden = !unanswered;
   byId('continue-button').onclick = () => {
-    const existing = path.find(question => question.id === interview.current && !interview.answers[question.id]);
-    showQuestion(existing || unanswered);
+    mouth.unlock();
+    showQuestion(path.find(question => question.id === interview.current && !interview.answers[question.id]) ||
+      unanswered);
   };
   moveTo(registerView, byId('register-title'));
+  if (spoken) say(['done']);
 }
 
 function downloadRegister() {
@@ -594,23 +687,120 @@ function downloadRegister() {
   announce('Draft register CSV downloaded.');
 }
 
+// ---- setup and wiring ----
+
+const remembered = (() => {
+  try { return localStorage.getItem('hospital-voice-language'); } catch { return null; }
+})();
+
+for (const [id, details] of Object.entries(languages)) {
+  const label = element('label', '', 'language-option');
+  const input = element('input');
+  input.type = 'radio';
+  input.name = 'language';
+  input.value = id;
+  input.required = true;
+  input.checked = id === (Object.hasOwn(languages, remembered) ? remembered : 'en');
+  const display = element('span');
+  const nativeName = element('b', details.name);
+  nativeName.lang = id;
+  display.append(nativeName, element('small', details.english));
+  if (!details.reviewed) display.append(element('em', 'wording not reviewed'));
+  label.append(input, display);
+  byId('languages').append(label);
+}
+for (const [id, name] of Object.entries(departments)) {
+  byId('department').append(new Option(name, id));
+}
+byId('department').value = 'pharmacy';
+
+setupForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  mouth.unlock();
+  announce('');
+  const data = Object.fromEntries(new FormData(setupForm));
+  delete data['setup-mode'];
+  data.hospital = data.hospital.trim() || 'Demo Hospital';
+  data.respondent = data.respondent.trim() || 'Demo respondent';
+  try { localStorage.setItem('hospital-voice-language', data.language); } catch { /* only a convenience */ }
+  await detection; // do not start before we know which speech service there is
+  if (inputMode === 'mic') await openMic();
+  interview = newInterview(data);
+  showQuestion(questionsFor(interview)[0], { intro: true });
+});
+
+for (const mode of ['mic', 'type']) {
+  byId('mode-' + mode + '-setup').addEventListener('change', () => chooseMode(mode));
+  byId('mode-' + mode).addEventListener('click', async () => {
+    halt();
+    chooseMode(mode);
+    announce('');
+    if (mode === 'type') {
+      closeMic();
+      setState('ready');
+      focusBox();
+    } else if (await openMic()) {
+      ask();
+    }
+  });
+}
+
+deleteDialog.addEventListener('close', () => {
+  if (deleteDialog.returnValue !== 'delete' || !deletionTarget) return;
+  try {
+    removeInterview(deletionTarget);
+    updateSaved();
+    announce('Interview deleted from this browser.');
+  } catch {
+    announce('This browser could not delete the saved interview.');
+  }
+  deletionTarget = undefined;
+});
+
+answerForm.addEventListener('submit', event => {
+  event.preventDefault();
+  commit(); // the waiting answer keeps its warning; otherwise whatever is in the box
+});
+
+pauseButton.addEventListener('click', () => paused ? showQuestion(current) : pause());
+byId('replay-button').addEventListener('click', () => {
+  paused = false;
+  pauseButton.textContent = 'Pause';
+  ask();
+  focusBox();
+});
+byId('redo-button').addEventListener('click', () => { redo(); focusBox(); });
+byId('unknown-button').addEventListener('click', () => commit(answerFrom('unsure', '', answerInput.value.trim())));
+byId('skip-button').addEventListener('click', () => commit(skipped()));
+byId('previous-button').addEventListener('click', previous);
 byId('home-button').addEventListener('click', showHome);
-byId('pause-button').addEventListener('click', showHome);
+byId('all-button').addEventListener('click', showHome);
 byId('register-home').addEventListener('click', showHome);
-byId('review-button').addEventListener('click', showRegister);
+byId('review-button').addEventListener('click', () => showRegister());
 byId('export-button').addEventListener('click', downloadRegister);
-byId('replay-button').addEventListener('click', () => playQuestion({ intro: opening }));
-byId('unknown-button').addEventListener('click', () => submitAnswer('unsure'));
-byId('skip-button').addEventListener('click', () => submitAnswer('skipped'));
-byId('previous-button').addEventListener('click', () => {
-  const path = questionsFor(interview);
-  const back = path[path.findIndex(question => question.id === current.id) - 1];
-  if (back) showQuestion(back);
+byId('print-button').addEventListener('click', () => window.print());
+autoAdvance.addEventListener('change', () => {
+  if (!autoAdvance.checked) {
+    halt();
+    setState('review');
+  } else if (pending) {
+    confirmAnswer();
+  }
+});
+
+// Wispr Flow types where the cursor is, so the cursor should stay in the answer box.
+answerInput.addEventListener('blur', () => setTimeout(() => {
+  if (!interviewView.hidden && document.activeElement === document.body) focusBox();
+}, 150));
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !interviewView.hidden && !paused && inputMode === 'mic') pause();
 });
 
 window.addEventListener('storage', event => {
   if (event.key === storageKey && setup.hidden === false) updateSaved();
 });
 
+chooseMode('mic');
+const detection = detectSpeech();
 updateSaved();
-updateVoiceControls();

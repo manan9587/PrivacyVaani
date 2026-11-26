@@ -1,4 +1,5 @@
 import { departments, languages, pack, packVersion } from './pack.mjs';
+import { asciiDigits, periodInYears } from './voice.mjs';
 
 export const storageKey = 'hospital-voice-register.v1';
 export const draftTitle = 'Draft data handling register';
@@ -30,12 +31,22 @@ export function progressOf(interview) {
   };
 }
 
+// A register records kinds of data, never the data itself. Emails, PAN and long digit runs
+// (Aadhaar, ABHA, phone, account numbers), including Indian script digits, are hidden before saving.
 export function redactIdentifiers(value) {
-  return value
+  const hide = text => text
     .replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[a-z]{2,}/giu, '[email redacted]')
-    .replace(/(?<!\p{Nd})(?:\p{Nd}{2}[ -]\p{Nd}{4}[ -]\p{Nd}{4}[ -]\p{Nd}{4}|\p{Nd}{4}[ -]\p{Nd}{4}[ -]\p{Nd}{4}|\p{Nd}{12,14})(?!\p{Nd})/gu, '[ID redacted]')
-    .replace(/(?<!\p{Nd})(?:\+91[ -]?)?[6-9]\d{4}[ -]?\d{5}(?!\p{Nd})/g, '[phone redacted]');
+    .replace(/\b[A-Za-z]{5}\d{4}[A-Za-z]\b/g, '[PAN redacted]')
+    .replace(/(?:\+91[ -]?)?\d(?:[ -]?\d){8,}/g, run => {
+      const digits = run.replace(/\D/g, '').length;
+      return digits === 10 || (run.startsWith('+91') && digits === 12) ? '[phone redacted]' : '[ID redacted]';
+    });
+  const plain = asciiDigits(value);
+  const hidden = hide(plain);
+  return hidden === plain ? value : hidden;
 }
+
+const hasRedaction = text => /\[(ID|phone|email|PAN) redacted\]/.test(text);
 
 export function recordAnswer(interview, question, answer) {
   const previous = questionsFor(interview);
@@ -55,27 +66,59 @@ export function answerSummary(answer) {
   if (answer.status === 'skipped') return { status: 'Skipped', response: '' };
   if (answer.status === 'unsure') return { status: 'Unsure', response: answer.text || '' };
   const choice = { yes: 'Yes', no: 'No' }[answer.choice];
-  const response = [choice, answer.text].filter(Boolean).join(' — ');
+  const response = [choice, answer.text].filter(Boolean).join(': ');
   return { status: 'Reported', response };
+}
+
+// Rows a person must look at. "check" is a possible problem, "gap" is simply missing.
+export function flagFor(question, answer) {
+  const gap = text => ({ level: 'gap', text });
+  const check = text => ({ level: 'check', text });
+  if (!answer) return gap('Not asked yet.');
+  if (answer.status === 'skipped') return gap('Skipped. Ask again.');
+  if (hasRedaction(answer.text || '')) {
+    return check('A number or ID was hidden. Record the kind of data, not the number.');
+  }
+  if (answer.flag) return check(answer.flag);
+  if (answer.status === 'unsure') return gap('Not sure. Find out who knows.');
+  if (question.id === 'H1') {
+    const years = periodInYears(answer.text || '');
+    if (years === null) return check('No period was heard. Ask for the number of years.');
+    if (years < 3) {
+      return check('Reported period is under 3 years. Drugs Rules, rule 65 (G.S.R. 588(E), 2013): ' +
+        'Schedule H1 register records are maintained for three years.');
+    }
+  }
+  if (question.id === 'H4' && answer.choice === 'yes') {
+    return check('Prescriptions travel on WhatsApp. Check who still holds a copy.');
+  }
+  if (['H7', 'H10', 'H12'].includes(question.id) && answer.choice === 'yes') {
+    return check('Leaves the hospital. Confirm who receives it and under what agreement.');
+  }
+  return null;
 }
 
 export function registerFor(interview) {
   const rows = new Map();
   for (const question of questionsFor(interview)) {
     if (!rows.has(question.record)) rows.set(question.record, { record: question.record, items: [] });
-    const { status, response } = answerSummary(interview.answers[question.id]);
+    const answer = interview.answers[question.id];
+    const { status, response } = answerSummary(answer);
     rows.get(question.record).items.push({
       id: question.id, topic: question.field, question: question.prompts[interview.language],
-      status, response
+      status, response, flag: flagFor(question, answer)
     });
   }
-  return [...rows.values()];
+  // Records with something to check come first, then records with gaps.
+  const rank = row => row.items.some(item => item.flag?.level === 'check') ? 0 :
+    row.items.some(item => item.flag) ? 1 : 2;
+  return [...rows.values()].sort((a, b) => rank(a) - rank(b));
 }
 
 export function createCsv(interview) {
   const fields = [
     'Hospital', 'Respondent', 'Department', 'Interview language', 'Record / activity',
-    'Question ID', 'Topic', 'Question asked', 'Status', 'Reported answer', 'Pack', 'Register scope'
+    'Question ID', 'Topic', 'Question asked', 'Status', 'Reported answer', 'To check', 'Pack', 'Register scope'
   ];
   const rows = [fields];
   for (const entry of registerFor(interview)) {
@@ -83,7 +126,7 @@ export function createCsv(interview) {
       rows.push([
         interview.hospital, interview.respondent, departments[interview.department],
         languages[interview.language].english, entry.record, item.id, item.topic, item.question,
-        item.status, item.response, packVersion, draftScope
+        item.status, item.response, item.flag?.text || '', packVersion, draftScope
       ]);
     }
   }
@@ -91,7 +134,7 @@ export function createCsv(interview) {
     const safe = /^\s*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
     return '"' + safe.replaceAll('"', '""') + '"';
   };
-  return '\uFEFF' + rows.map(row => row.map(quoteCell).join(',')).join('\r\n') + '\r\n';
+  return '﻿' + rows.map(row => row.map(quoteCell).join(',')).join('\r\n') + '\r\n';
 }
 
 export function readInterviews(storage = localStorage) {
