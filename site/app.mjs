@@ -364,6 +364,7 @@ async function retry(key) {
   halt();
   const mine = turn;
   setState('speaking');
+  voiceNote.textContent = spokenLines(interview.language)[key]; // also on screen, in case sound is off
   await say([key]);
   if (mine === turn) listen();
 }

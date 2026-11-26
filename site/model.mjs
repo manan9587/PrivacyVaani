@@ -66,7 +66,10 @@ export function answerSummary(answer) {
   if (answer.status === 'skipped') return { status: 'Skipped', response: '' };
   if (answer.status === 'unsure') return { status: 'Unsure', response: answer.text || '' };
   const choice = { yes: 'Yes', no: 'No' }[answer.choice];
-  const response = [choice, answer.text].filter(Boolean).join(': ');
+  // "Yes: yes, on the work phone" reads badly, so drop a leading yes or no word from the detail.
+  const lead = /^(yes|no|हाँ|हां|नहीं|નહીં|હા|ના|होय|हो|नाही|ಹೌದು|ಇಲ್ಲ)(?=[\s,.।!]|$)[\s,.।!]*/i;
+  const detail = choice ? (answer.text || '').replace(lead, '') : answer.text;
+  const response = [choice, detail].filter(Boolean).join(': ');
   return { status: 'Reported', response };
 }
 
