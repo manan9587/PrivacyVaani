@@ -4,7 +4,7 @@ import {
   recordAnswer, redactIdentifiers, registerFor, removeInterview, saveInterview, storageKey
 } from './model.mjs';
 import { clean, commandIn, hasDone, interpret, isBare, isEditCommand, stripDone, termsIn, ynDetail } from './voice.mjs';
-import { browserCanListen, createEars } from './ears.mjs';
+import { browserCanListen, createEars, openVoiceWatch } from './ears.mjs';
 import { createMouth } from './mouth.mjs';
 
 const byId = id => document.getElementById(id);
@@ -26,12 +26,16 @@ const deleteDialog = byId('delete-dialog');
 
 const CONFIRM_MS = 3000;
 const TYPED_CONFIRM_MS = 6000; // Wispr Flow delivers words only after you stop, so allow longer
+const QUIET_AFTER_TALK_MS = 5000;  // after talking stops, time for Wispr Flow to deliver the words
+const LONGEST_HOLD_MS = 20000;     // a noisy room must not hold the interview for ever
+const LATE_NO_MS = 15000;          // a "no" this soon after moving on means the answer just saved
 const STATE_TEXT = {
   speaking: 'Asking…',
   listening: 'Listening. Speak now.',
   hearing: 'Hearing you…',
   working: 'Writing it down…',
   confirm: 'Moving on shortly. Say “no” if it is wrong.',
+  holding: 'Waiting for your words…',
   typing: 'Taking your words. It moves on after a pause.',
   review: 'Check the answer, then press Save.',
   ready: 'Speak with Wispr Flow into the box, or type.',
@@ -59,6 +63,10 @@ let additions = 0;
 let typeTimer;
 let confirmTimer;
 let waiting = null;       // the shown answer, while more words are being added to the box
+let holdCountdown;        // set only while a typed or Wispr Flow answer is counting down
+let voiceWatch;           // notices talking while Wispr Flow does the listening
+let watchRequest = 0;
+let movedOnAt = 0;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -122,11 +130,12 @@ async function detectSpeech() {
   byId('speech-badge').textContent = server ? 'Speech service: Google Gemini' :
     (keyMissing ? 'Gemini key not set. ' : '') +
     (speechService === 'browser' ? 'Using this browser’s speech recognition.' : 'This browser cannot listen.');
-  byId('voice-notice').textContent = server
+  byId('voice-notice').textContent = (server
     ? 'With the microphone on, your speech is sent to Google Gemini to be turned into text. This app keeps no audio.'
     : speechService === 'browser'
       ? 'With the microphone on, your speech may be sent to your browser’s speech provider. This app keeps no audio.'
-      : 'Use Wispr Flow, device dictation or the keyboard.';
+      : 'Use Wispr Flow, device dictation or the keyboard.') +
+    ' With Wispr Flow, the app only notices that you are talking, so it can wait for you.';
   if (speechService === 'none') chooseMode('type');
   byId('mode-mic-setup').disabled = speechService === 'none';
 }
@@ -156,6 +165,28 @@ async function openMic() {
 function closeMic() {
   ears.release();
   micOpen = false;
+  closeWatch();
+}
+
+// Wispr Flow gives a web page no signal when it starts, so the app listens for the sound of talking.
+// Not on phones: their keyboard dictation needs the microphone to itself.
+async function openWatch() {
+  if (watchRequest || window.matchMedia('(pointer: coarse)').matches) return;
+  const request = watchRequest = Date.now();
+  try {
+    const opened = await openVoiceWatch();
+    if (request !== watchRequest) return opened.close();
+    voiceWatch = opened;
+    if (holdCountdown) voiceWatch.start(() => holdCountdown?.());
+  } catch {
+    announce('Without the microphone the app cannot tell when you are talking. Press Pause if you need more time.');
+  }
+}
+
+function closeWatch() {
+  voiceWatch?.close();
+  voiceWatch = undefined;
+  watchRequest = 0;
 }
 
 // ---- small screen helpers ----
@@ -188,6 +219,8 @@ function halt() {
   turn++;
   clearTimeout(typeTimer);
   clearTimeout(confirmTimer);
+  holdCountdown = undefined;
+  voiceWatch?.stop();
   ears.cancel();
   mouth.stop();
   stopCountdown();
@@ -338,8 +371,11 @@ async function showQuestion(question, { intro = false } = {}) {
   persist();
   moveTo(interviewView);
   focusBox();
+  // Selected, so that dictating again replaces an earlier answer instead of adding to it.
+  if (inputMode === 'type' && answerInput.value) answerInput.select();
 
   const mine = turn;
+  if (inputMode === 'type') openWatch(); // not awaited: the question is asked whether or not this is allowed
   if (inputMode === 'mic' && !micOpen) await openMic();
   if (mine === turn) ask({ intro });
 }
@@ -435,8 +471,13 @@ function answerFrom(status, chosen, text, flag = '') {
 // What was said (by voice, or typed into the box) in answer to the current question.
 function hear(text, fromBox = false) {
   halt();
+  // On an open question a bare "no" is never an answer. It is a correction, often one that arrived late.
+  if (current.type !== 'yes-no' && isBare(clean(stripDone(text)), 'reject')) return rejected();
   const result = interpret(current, text);
-  if (fromBox && result.kind !== 'answer' && result.kind !== 'unsure') answerInput.value = '';
+  if (fromBox && result.kind !== 'answer' && result.kind !== 'unsure') {
+    answerInput.value = '';
+    delete interview.drafts[current.id]; // a spoken command is not an unfinished answer
+  }
   switch (result.kind) {
     case 'empty': return listen();
     case 'save': return pending || fromControls() ? commit() : listen();
@@ -462,6 +503,7 @@ function hear(text, fromBox = false) {
 // Show what was understood and give a short window to correct it. Silence means it is right.
 function propose(answer) {
   pending = answer;
+  movedOnAt = 0; // from now on a "no" is about this answer, not the one before
   if (current.type === 'yes-no') choice = answer.status === 'unsure' ? 'unsure' : answer.choice;
   answerInput.value = redactIdentifiers(answer.text);
   interview.drafts[current.id] = { text: answerInput.value, choice };
@@ -475,13 +517,9 @@ async function confirmAnswer() {
   clearTimeout(confirmTimer);
   if (!autoAdvance.checked) return setState('review');
   const mine = turn;
-  const typed = inputMode !== 'mic' || !micOpen;
+  if (inputMode !== 'mic' || !micOpen) return typedCountdown();
   setState('confirm');
-  startCountdown(typed ? TYPED_CONFIRM_MS : CONFIRM_MS);
-  if (typed) {
-    confirmTimer = setTimeout(() => mine === turn && commit(), TYPED_CONFIRM_MS);
-    return;
-  }
+  startCountdown(CONFIRM_MS);
   const result = await ears.listen({
     locale: languages[interview.language].locale,
     maxWait: CONFIRM_MS,
@@ -496,6 +534,43 @@ async function confirmAnswer() {
   if (result.error) return micFailed(result.error, confirmAnswer);
   if (!result.text) return commit();
   correct(result.text);
+}
+
+// The same window for Wispr Flow and the keyboard. It waits while someone is talking or pressing keys.
+function typedCountdown() {
+  const mine = turn;
+  let heldSince;
+  const count = () => {
+    clearTimeout(confirmTimer);
+    setState('confirm');
+    startCountdown(TYPED_CONFIRM_MS);
+    confirmTimer = setTimeout(() => mine === turn && commit(), TYPED_CONFIRM_MS);
+  };
+  holdCountdown = () => {
+    if (mine !== turn) return;
+    heldSince ??= Date.now();
+    if (Date.now() - heldSince > LONGEST_HOLD_MS) {
+      holdCountdown = undefined;
+      voiceWatch?.stop();
+      return count();
+    }
+    clearTimeout(confirmTimer);
+    stopCountdown();
+    setState('holding');
+    confirmTimer = setTimeout(count, QUIET_AFTER_TALK_MS);
+  };
+  count();
+  voiceWatch?.start(() => holdCountdown?.());
+}
+
+// "no" with nothing waiting to be confirmed.
+function rejected() {
+  answerInput.value = '';
+  delete interview.drafts[current.id];
+  if (Date.now() - movedOnAt > LATE_NO_MS) return redo();
+  movedOnAt = 0; // only one step back for each answer saved
+  previous();
+  voiceNote.textContent = 'Going back. Say the new answer.';
 }
 
 // Something was said during the correction window.
@@ -555,6 +630,7 @@ function commit(answer) {
   halt();
   const fromId = current.id;
   recordAnswer(interview, current, answer);
+  movedOnAt = Date.now();
   pending = null;
   const path = questionsFor(interview);
   const position = path.findIndex(question => question.id === fromId);
@@ -767,10 +843,12 @@ for (const mode of ['mic', 'type']) {
     announce('');
     if (mode === 'type') {
       closeMic();
+      openWatch();
       setState('ready');
       focusBox();
-    } else if (await openMic()) {
-      ask();
+    } else {
+      closeWatch();
+      if (await openMic()) ask();
     }
   });
 }
@@ -817,6 +895,9 @@ autoAdvance.addEventListener('change', () => {
     confirmAnswer();
   }
 });
+
+// A key press, perhaps a dictation hotkey, means the person has not finished.
+document.addEventListener('keydown', () => holdCountdown?.());
 
 // Wispr Flow types where the cursor is, so the cursor should stay in the answer box.
 answerInput.addEventListener('blur', () => setTimeout(() => {

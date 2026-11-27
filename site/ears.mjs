@@ -12,6 +12,54 @@ export const browserCanListen = () => Boolean(Recognition);
 const SILENCE_AFTER_SPEECH = 1600;
 const LONGEST_ANSWER = 25000;
 
+// Says whether the microphone is clearly louder than the room's own noise.
+function speechDetector(analyser) {
+  const samples = new Float32Array(analyser.fftSize);
+  let floor = 0.012;
+  return learnRoom => {
+    analyser.getFloatTimeDomainData(samples);
+    let sum = 0;
+    for (const value of samples) sum += value * value;
+    const level = Math.sqrt(sum / samples.length);
+    if (learnRoom) floor = Math.min(floor * 1.02 + 0.0001, Math.max(level, 0.004));
+    return level > Math.max(0.018, floor * 2.6);
+  };
+}
+
+// For Wispr Flow and keyboard mode: only reports "someone is talking now". Nothing is recorded or sent.
+export async function openVoiceWatch() {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+  });
+  const context = new (window.AudioContext || window.webkitAudioContext)();
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 1024;
+  context.createMediaStreamSource(stream).connect(analyser);
+  let meter;
+  const stop = () => clearInterval(meter);
+  return {
+    start(onVoice) {
+      stop();
+      context.resume().catch(() => {});
+      const isLoud = speechDetector(analyser);
+      let loudFrames = 0;
+      let heard = false;
+      meter = setInterval(() => {
+        loudFrames = isLoud(!heard) ? loudFrames + 1 : 0;
+        if (loudFrames < 2) return;
+        heard = true;
+        onVoice();
+      }, 80);
+    },
+    stop,
+    close() {
+      stop();
+      stream.getTracks().forEach(track => track.stop());
+      context.close().catch(() => {});
+    }
+  };
+}
+
 export function createEars() {
   let mode = 'none';
   let stream;
@@ -65,10 +113,9 @@ export function createEars() {
         .find(candidate => MediaRecorder.isTypeSupported(candidate));
       const recorder = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
       const chunks = [];
-      const samples = new Float32Array(analyser.fftSize);
+      const isLoud = speechDetector(analyser);
       const request = new AbortController();
       const started = performance.now();
-      let floor = 0.012;
       let loudFrames = 0;
       let heard = false;
       let lastLoud = started;
@@ -113,14 +160,8 @@ export function createEars() {
       };
 
       meter = setInterval(() => {
-        analyser.getFloatTimeDomainData(samples);
-        let sum = 0;
-        for (const value of samples) sum += value * value;
-        const level = Math.sqrt(sum / samples.length);
         const now = performance.now();
-        // Track the room's own noise, then call anything clearly louder than it speech.
-        if (!heard) floor = Math.min(floor * 1.02 + 0.0001, Math.max(level, 0.004));
-        const loud = level > Math.max(0.018, floor * 2.6);
+        const loud = isLoud(!heard);
         loudFrames = loud ? loudFrames + 1 : 0;
         if (loud) lastLoud = now;
         if (!heard && loudFrames >= 2) {

@@ -34,8 +34,10 @@ python server.py
 4. At the WhatsApp question say “yes, on the work phone”. A follow up question appears.
 5. Finish. The register lists the two year retention and the WhatsApp copy first. Download CSV or print.
 
-No microphone? Choose **Wispr Flow or keyboard**. The cursor stays in the answer box, so dictation lands there;
-after a short pause the app takes the answer and moves on.
+Using Wispr Flow, device dictation or typing? Choose **Wispr Flow or keyboard**. The cursor stays in the answer
+box, so dictation lands there; after a short pause the app takes the answer and moves on. Wispr Flow gives a web
+page no signal when it starts, so the app also notices the sound of talking and holds the countdown until the
+words arrive. This needs microphone permission on a laptop. A key press holds it too.
 
 Say on its own: `skip`, `repeat`, `back`, `pause` or `finish`. While the answer is waiting, `no` reopens a written
 answer. End with `bas` or `that's all` to close an answer at once. Gujarati, Hindi, Marathi and Kannada words
@@ -75,6 +77,7 @@ All settings are optional and listed in `.env.example`:
 - Long numbers, phone numbers, PAN and email addresses are hidden before an answer is saved. This cannot
   take back audio already sent, and it does not hide names.
 - Silence is not uploaded: a clip is sent only when speech was detected.
+- In Wispr Flow or keyboard mode the app only measures how loud the microphone is. It records and sends nothing.
 - Auto advance is a convenience for the person answering. It is not consent for anything.
 
 ## What the register flags

@@ -167,7 +167,8 @@ dialog p { margin: 12px 0 0; line-height: 1.5; }
 .question-english:empty { display: none; }
 .voice-state { font-size: 1.15rem; font-weight: 700; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; }
 .voice-state:not(:empty)::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #89d5bd; flex: none; }
-.voice-state[data-state="listening"]::before, .voice-state[data-state="hearing"]::before { background: #ff8f7a; animation: pulse 1.1s ease-in-out infinite; }
+.voice-state[data-state="listening"]::before, .voice-state[data-state="hearing"]::before,
+.voice-state[data-state="holding"]::before { background: #ff8f7a; animation: pulse 1.1s ease-in-out infinite; }
 .voice-state[data-state="paused"]::before { background: #e8c27a; }
 @keyframes pulse { 50% { transform: scale(1.5); opacity: .55; } }
 .segment { display: inline-flex; gap: 0; }
