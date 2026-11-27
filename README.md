@@ -5,8 +5,8 @@ Theme: Healthcare access
 
 Patient records travel: a prescription reaches the pharmacy, a phone, the hospital system and the insurer.
 The staff who know where they go are busy, think in their own language and will not fill a long form.
-This app **asks them aloud, one question at a time, and writes a draft data handling register from what they say**,
-with the entries that need attention listed first.
+This app **asks them aloud, one question at a time, and then checks what they said**: answers that don't agree,
+what needs looking at, a picture of where each record goes, and a draft record to download.
 
 It is a discovery aid. It does not certify compliance with any law.
 
@@ -16,8 +16,8 @@ It is a discovery aid. It does not certify compliance with any law.
 docker compose up --build
 ```
 
-Open <http://localhost:8080>. Use `localhost`, not an IP address: browsers allow the microphone only on
-`localhost` or `https`. No account and **no key is needed**.
+Open <http://localhost:8080> in Chrome or Edge. Use `localhost`, not an IP address: browsers allow the microphone
+only on `localhost` or `https`. No account and **no key is needed**.
 
 Without Docker (Python 3.10 or newer, no packages to install):
 
@@ -25,35 +25,50 @@ Without Docker (Python 3.10 or newer, no packages to install):
 python server.py
 ```
 
-## Try it in one minute
+## Two question sheets
 
-1. Keep **English** and **Pharmacy**, choose **Microphone, hands free**, press **Start interview**.
-2. The app asks how long the H1 register is kept. Say “two years”, then stop.
-3. It shows what it understood and moves on after three seconds (six with Wispr Flow or the keyboard).
-   Say “no” during that time to answer again.
-4. At the WhatsApp question say “yes, on the work phone”. A follow up question appears.
-5. Finish. The register lists the two year retention and the WhatsApp copy first. Download CSV or print.
+| Sheet | Questions | At the end |
+|---|---|---|
+| **Audit** (selected first) | Short ones with a fixed value: yes or no, years, places, patient details | Finds answers that don't agree, what to look at, a picture, the record |
+| **Walk through** | Open ones, answered in your own words | What to look at and the answers |
 
-What to say at every question, and ways to try to break it: [VOICE_TEST.md](VOICE_TEST.md).
+## Try it in two minutes
+
+1. Keep **English**, **Pharmacy** and **Audit**, choose **Microphone, hands free**, press **Start interview**.
+2. Answer aloud. Talk as long as you like: *"see, we are very careful, it stays in the cupboard and a scan goes to
+   the computer"* becomes **File or cupboard, Computer**.
+3. For the H1 register say the cupboard is **not** locked, and that **only named people** can open it.
+4. At the end look through **Your answers**, then press **I’m done, check my answers**. The two answers that don't
+   agree are shown side by side, with a picture of where each record goes.
+
+Everything to say, for both sheets, and ways to try to break it: [VOICE_TEST.md](VOICE_TEST.md).
+
+## While you answer
+
+- The value the app took is shown. It moves on after three seconds (six with Wispr Flow or the keyboard).
+- Say **no** in that time to answer again; on a yes or no question say the right answer.
+- If it cannot find the value (two different numbers of years, for example) it asks once more, then records
+  **Unsure** and keeps your words. Nothing else is judged until you ask for the check.
+- Say on its own: `skip`, `repeat`, `back`, `pause` or `finish`. End with `bas` or `that's all` to close at once.
+  Gujarati, Hindi, Marathi and Kannada words for these are understood too.
 
 Using Wispr Flow, device dictation or typing? Choose **Wispr Flow or keyboard**. The cursor stays in the answer
-box, so dictation lands there; after a short pause the app takes the answer and moves on. Wispr Flow gives a web
-page no signal when it starts, so the app also notices the sound of talking and holds the countdown until the
-words arrive. This needs microphone permission on a laptop. A key press holds it too.
-
-Say on its own: `skip`, `repeat`, `back`, `pause` or `finish`. While the answer is waiting, `no` reopens a written
-answer. End with `bas` or `that's all` to close an answer at once. Gujarati, Hindi, Marathi and Kannada words
-for these are understood too.
+box, so dictation lands there. Wispr Flow gives a web page no signal when it starts, so the app also notices the
+sound of talking and holds the countdown until the words arrive. This needs microphone permission on a laptop.
 
 ## How speech works
 
 | Job | With a Gemini key | Without a key |
 |---|---|---|
-| Hearing | The browser records, the server sends the clip to `gemini-3.5-transcribe` | The browser's own speech recognition (Chrome or Edge), or typing |
+| Hearing | The browser records (up to 60 seconds), the server sends the clip to `gemini-3.5-transcribe` | The browser's own speech recognition (Chrome or Edge), or typing |
 | Speaking | Recorded clips in `site/audio/` when present | The same clips; the browser's voice for anything not recorded |
 
 If Gemini refuses a clip (a quota, for example) or cannot be reached, the app switches to the browser's own
 recognition and carries on.
+
+No AI model decides what an answer means. Words are turned into values by fixed lists in `site/voice.mjs` and
+`site/pack.mjs`, and the check compares those values. So it never invents an entry, and it misses wording that is
+not on the lists.
 
 To use Gemini, copy `.env.example` to `.env`, set `GEMINI_API_KEY`, and run `docker compose up --build` again.
 The screen says which speech service is in use, and says "key not set" when there is none.
@@ -70,6 +85,22 @@ All settings are optional and listed in `.env.example`:
 | `VOICE_MINUTE_LIMIT` | Clips transcribed per minute | 60 |
 | `PORT` | Port for `python server.py` | 8080 |
 
+## What the final check says
+
+**Answers that don't agree** (Audit only), each with **Change** and **Both are right**:
+
+- only named people can open it, yet it is not locked, or goes on WhatsApp;
+- nobody outside gets it, yet it is kept in the cloud or outside;
+- kept for a number of years but never destroyed, or kept permanently and also destroyed.
+
+**What to look at**: shared outside without a written agreement, copies on phones, not locked, on a computer
+without named access, a hidden number, and a Schedule H1 register kept under three years. Only that last one cites
+law: the Drugs and Cosmetics Rules, rule 65 (inserted by
+[G.S.R. 588(E) of 30 August 2013](https://cdsco.gov.in/opencms/opencms/en/Acts-and-rules/Drugs-Rules/)), says these
+records are maintained for three years.
+
+It is a first check, not a complete one.
+
 ## Privacy
 
 - Answers are stored in the browser on that device. There is no database.
@@ -82,22 +113,14 @@ All settings are optional and listed in `.env.example`:
 - In Wispr Flow or keyboard mode the app only measures how loud the microphone is. It records and sends nothing.
 - Auto advance is a convenience for the person answering. It is not consent for anything.
 
-## What the register flags
-
-- A Schedule H1 register reported as kept under three years. The Drugs and Cosmetics Rules, rule 65
-  (inserted by [G.S.R. 588(E) of 30 August 2013](https://cdsco.gov.in/opencms/opencms/en/Acts-and-rules/Drugs-Rules/)),
-  say these records are maintained for three years.
-- Prescriptions on WhatsApp, outside labs, outside storage, TPA or insurer sharing: confirm who holds copies.
-- A number or ID that was spoken and hidden, an unclear yes or no, skipped and unsure answers.
-
 ## Limits
 
-- 16 starter questions across five departments with a few follow ups. It does not map everything a hospital holds.
-- The register records what staff say. It cannot tell whether an answer is true.
+- Nine kinds of record across five departments. It does not map everything a hospital holds.
+- The record shows what staff say. It cannot tell whether an answer is true.
 - Questions and spoken lines in Gujarati, Hindi, Marathi and Kannada were drafted with AI. Any language
   marked "wording not reviewed" on the start screen has not been checked by a person who reads it.
-- Not built: Excel export, import and export of saved interviews, vendor assignment.
-- Free speech services and quotas can change. Typing always works.
+- Not built: Excel export, import and export of saved interviews, vendor assignment, other laws' views.
+- Free speech services and quotas can change. Typing and tapping always work.
 
 ## Checks
 
@@ -105,9 +128,9 @@ All settings are optional and listed in `.env.example`:
 node --test checks.mjs
 ```
 
-Node 20 or newer and Python 3. The checks cover the question paths, natural yes and no phrases, commands,
-number hiding, register flags, and the server with and without a key against a stand-in speech service.
-A GitHub workflow runs them and also starts the app with `docker compose up` on a clean machine.
+Node 20 or newer and Python 3. The checks cover both sheets, long and rambling answers, every mismatch, number
+hiding, and the server with and without a key against a stand-in speech service. A GitHub workflow runs them and
+also starts the app with `docker compose up` on a clean machine.
 
 ## Files
 
@@ -117,9 +140,11 @@ A GitHub workflow runs them and also starts the app with `docker compose up` on 
 | `site/app.mjs` | The interview loop and screens |
 | `site/ears.mjs` | Listening: record and transcribe, or browser recognition |
 | `site/mouth.mjs` | Speaking the questions |
-| `site/voice.mjs` | What an utterance means: yes or no, commands, periods, hospital words |
-| `site/model.mjs` | Saved interviews, number hiding, register flags, CSV |
-| `site/pack.mjs` | The questions and spoken lines in five languages |
+| `site/voice.mjs` | Turns an utterance into a value: yes or no, years, places, commands |
+| `site/model.mjs` | Saved interviews, number hiding, the answers list |
+| `site/check.mjs` | The final check, record table, picture data and CSV |
+| `site/map.mjs` | Draws where each record goes |
+| `site/pack.mjs`, `site/walk.mjs` | The two question sheets in five languages |
 | `tools/make_audio.py` | Records the spoken lines once with Gemini |
 
 Built during the hackathon with AI coding assistance.

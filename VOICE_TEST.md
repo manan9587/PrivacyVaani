@@ -1,6 +1,6 @@
 # Voice test: what to say
 
-About 10 minutes. Start the app as shown in [README.md](README.md), open <http://localhost:8080> in Chrome or Edge,
+About 15 minutes. Start the app as shown in [README.md](README.md), open <http://localhost:8080> in Chrome or Edge,
 and turn the speaker on. If it was already open, press **Ctrl+Shift+R** first.
 
 Use only **made up answers**: speech goes to an online service to be turned into text.
@@ -15,9 +15,41 @@ Use only **made up answers**: speech goes to an online service to be turned into
 If the browser asks to use the microphone, press **Allow**. After each answer, don't touch anything: it should
 move on by itself.
 
-## What to say
+## Part 1: Audit sheet
 
-Choose **English** and **Pharmacy**, then press **Start interview**.
+Choose **English**, **Pharmacy**, **Audit**, then **Start interview**.
+
+| # | It asks | You say | It should show |
+|---|---|---|---|
+| 1 | Patient details in the H1 register | "The register has the patient's name, address and the medicine given" | Name or contact, Medical details |
+| 2 | Where do you keep it | "See, we are very careful, it stays in the cupboard, and a scan goes to the computer" | File or cupboard, Computer |
+| 3 | Locked or password | "No, the cupboard stays open during the day" | No |
+| 4 | Only named people | "Yes, only the pharmacist" | Yes |
+| 5 | WhatsApp | "We do not use WhatsApp for it" | No |
+| 6 | Outside the hospital | "No" | No |
+| 7 | How many years | "I have been here ten years and we keep it for two years" | It asks again: say "two years" |
+| 8 | Destroyed afterwards | "Yes, after that we delete that" | Yes |
+| 9 | Patient details in the prescriptions | "Name and the medicines" | Name or contact, Medical details |
+| 10 | Where do you keep it | "Paper stays in the file and a photo stays on the phone" | File or cupboard, Phone |
+| 11 | Locked or password | "Yes" | Yes |
+| 12 | Only named people | "No, any of the staff" | No |
+| 13 | WhatsApp | "Yes, they come on WhatsApp all the time, but we don't save them long" | Yes |
+| 14 | Outside the hospital | "Yes, the insurance people get it" | Yes |
+| 15 | Written agreement | "No" | No |
+| 16 | How many years | "We keep it three years" | 3 years |
+| 17 | Destroyed afterwards | "No, we never destroy it" | No |
+
+Then, on **Your answers**, press **I’m done, check my answers**.
+
+**Good result:** two answers that don't agree (H1: not locked but only named people; prescriptions: three years but
+never destroyed). "What to look at" starts with the H1 two years. A picture and a table follow.
+
+Now press **Change** on one of them, answer again, and see that you come back and that it disappears.
+Press **Both are right** on the other.
+
+## Part 2: Walk through sheet
+
+Press **All interviews**, choose **Walk through**, **Start interview**.
 
 | # | It asks about | You say |
 |---|---|---|
@@ -28,31 +60,30 @@ Choose **English** and **Pharmacy**, then press **Start interview**.
 | 5 | WhatsApp | "Yes, on the pharmacist's phone" |
 | 6 | Whose phone, and who sees it | "The pharmacist's own phone and a shop group" |
 
-**Good result:** a list appears at the end, with the "two years" and WhatsApp answers on top.
+**Good result:** after "check my answers", the two years and WhatsApp are listed to look at.
 
-## Then try to break it
-
-Press **All interviews**, then **Start interview** again.
+## Then try to break it (either sheet)
 
 | Try | Do this | Good result |
 |---|---|---|
-| A wrong answer | Say "five years". When it shows the answer, say only "no" | It asks the same question again |
-| A pause | Stop in the middle of an answer; if it shows the first half, carry on talking | Both halves stay in one answer |
-| A phone number | At question 3 say "my number is 98765 43210" | The number is hidden |
+| A wrong value | When it shows a wrong value, say "no" (yes or no question: say the right word) | You can answer again |
+| A long story | Talk for half a minute at "Where do you keep it" | Only the places are picked |
+| A pause | Stop in the middle; if it shows the first half, carry on talking | Both halves count |
+| A phone number | Say "my number is 98765 43210" inside an answer | The number is hidden |
 | Skipping | Say only "skip" | It goes to the next question |
 | Silence | With the app's microphone, say nothing | It asks once more, then waits |
-| Noise | Answer with a fan, TV or people talking | The words are still right |
+| Noise | Answer with a fan, TV or people talking | The value is still right |
 
 ## Other languages
 
-Choose the language on the first screen and give the same six answers in your own words. The wording in Indian
+Choose the language on the first screen and give the same answers in your own words. The wording in Indian
 languages is still being checked.
 
 ## Report what happened
 
 Say which speech service the first screen names, then one line for each problem:
 
-| Device and browser | Language | Question number | What I said | What appeared | What went wrong |
+| Device and browser | Sheet and language | Question number | What I said | What appeared | What went wrong |
 |---|---|---|---|---|---|
 | | | | | | |
 
