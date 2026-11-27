@@ -1,14 +1,15 @@
-import { departments, languages, pack, packVersion } from './pack.mjs';
-import { asciiDigits, periodInYears } from './voice.mjs';
+// model.mjs: which questions an interview has, what was answered, and how it is kept in the browser.
+import { departments, languages, options, pack, unitLabels } from './pack.mjs';
+import { asciiDigits } from './voice.mjs';
 
-export const storageKey = 'hospital-voice-register.v1';
+export const storageKey = 'hospital-voice-register.v2';
 export const draftTitle = 'Draft data handling register';
 export const draftScope = 'For discovery and review only. Does not certify compliance.';
 
 export function newInterview(data, now = new Date().toISOString(), id = crypto.randomUUID()) {
   return {
     id, ...data, createdAt: now, updatedAt: now, revision: 0,
-    answers: {}, drafts: {}, current: null, mode: 'interview'
+    answers: {}, drafts: {}, confirmed: {}, current: null, mode: 'interview'
   };
 }
 
@@ -16,9 +17,7 @@ export function questionsFor(interview) {
   return pack.filter(question => question.department === interview.department).flatMap(question => {
     const answer = interview.answers[question.id];
     const branch = answer?.status === 'answered' ? (answer.choice || 'answered') : answer?.status;
-    return [question, ...(question.followups[branch] || []).map(followup => ({
-      ...followup, parent: question.id, record: question.record, department: question.department
-    }))];
+    return [question, ...(question.followups[branch] || []).map(followup => ({ ...followup, parent: question.id }))];
   });
 }
 
@@ -46,7 +45,7 @@ export function redactIdentifiers(value) {
   return hidden === plain ? value : hidden;
 }
 
-const hasRedaction = text => /\[(ID|phone|email|PAN) redacted\]/.test(text);
+export const hasRedaction = text => /\[(ID|phone|email|PAN) redacted\]/.test(text);
 
 export function recordAnswer(interview, question, answer) {
   const previous = questionsFor(interview);
@@ -61,83 +60,41 @@ export function recordAnswer(interview, question, answer) {
   }
 }
 
-export function answerSummary(answer) {
-  if (!answer) return { status: 'Unanswered', response: '' };
-  if (answer.status === 'skipped') return { status: 'Skipped', response: '' };
-  if (answer.status === 'unsure') return { status: 'Unsure', response: answer.text || '' };
-  const choice = { yes: 'Yes', no: 'No' }[answer.choice];
-  // "Yes: yes, on the work phone" reads badly, so drop a leading yes or no word from the detail.
-  const lead = /^(yes|no|हाँ|हां|नहीं|નહીં|હા|ના|होय|हो|नाही|ಹೌದು|ಇಲ್ಲ)(?=[\s,.।!]|$)[\s,.।!]*/i;
-  const detail = choice ? (answer.text || '').replace(lead, '') : answer.text;
-  const response = [choice, detail].filter(Boolean).join(': ');
-  return { status: 'Reported', response };
+export function periodText(years, language = 'en') {
+  if (years === 'permanent') return unitLabels.permanent[language];
+  const months = years < 1;
+  const count = Number((months ? years * 12 : years).toFixed(1));
+  let unit = unitLabels[months ? 'months' : 'years'][language];
+  if (language === 'en' && count === 1) unit = unit.slice(0, -1);
+  return count + ' ' + unit;
 }
 
-// Rows a person must look at. "check" is a possible problem, "gap" is simply missing.
-export function flagFor(question, answer) {
-  const gap = text => ({ level: 'gap', text });
-  const check = text => ({ level: 'check', text });
-  if (!answer) return gap('Not asked yet.');
-  if (answer.status === 'skipped') return gap('Skipped. Ask again.');
-  if (hasRedaction(answer.text || '')) {
-    return check('A number or ID was hidden. Record the kind of data, not the number.');
-  }
-  if (answer.flag) return check(answer.flag);
-  if (answer.status === 'unsure') return gap('Not sure. Find out who knows.');
-  if (question.id === 'H1') {
-    const years = periodInYears(answer.text || '');
-    if (years === null) return check('No period was heard. Ask for the number of years.');
-    if (years < 3) {
-      return check('Reported period is under 3 years. Drugs Rules, rule 65 (G.S.R. 588(E), 2013): ' +
-        'Schedule H1 register records are maintained for three years.');
-    }
-  }
-  if (question.id === 'H4' && answer.choice === 'yes') {
-    return check('Prescriptions travel on WhatsApp. Check who still holds a copy.');
-  }
-  if (['H7', 'H10', 'H12'].includes(question.id) && answer.choice === 'yes') {
-    return check('Leaves the hospital. Confirm who receives it and under what agreement.');
-  }
-  return null;
+export const optionLabel = (question, id, language = 'en') =>
+  options[question.options].find(item => item.id === id)?.label[language] ?? id;
+
+// The captured value in words: "Yes", "3 years", "File or cupboard, Computer".
+export function valueText(question, answer) {
+  if (answer?.status !== 'answered') return '';
+  if (question.type === 'yes-no') return { yes: 'Yes', no: 'No' }[answer.choice] ?? '';
+  if (question.type === 'years') return periodText(answer.value);
+  return answer.value.map(id => optionLabel(question, id)).join(', ');
 }
 
+const STATUS = { answered: 'Answered', skipped: 'Skipped', unsure: 'Not sure' };
+
+// What was answered, record by record, in the order asked. No judgement here: that is the final check.
 export function registerFor(interview) {
   const rows = new Map();
   for (const question of questionsFor(interview)) {
     if (!rows.has(question.record)) rows.set(question.record, { record: question.record, items: [] });
     const answer = interview.answers[question.id];
-    const { status, response } = answerSummary(answer);
     rows.get(question.record).items.push({
       id: question.id, topic: question.field, question: question.prompts[interview.language],
-      status, response, flag: flagFor(question, answer)
+      status: answer ? STATUS[answer.status] : 'Unanswered',
+      response: valueText(question, answer), words: answer?.text || ''
     });
   }
-  // Records with something to check come first, then records with gaps.
-  const rank = row => row.items.some(item => item.flag?.level === 'check') ? 0 :
-    row.items.some(item => item.flag) ? 1 : 2;
-  return [...rows.values()].sort((a, b) => rank(a) - rank(b));
-}
-
-export function createCsv(interview) {
-  const fields = [
-    'Hospital', 'Respondent', 'Department', 'Interview language', 'Record / activity',
-    'Question ID', 'Topic', 'Question asked', 'Status', 'Reported answer', 'To check', 'Pack', 'Register scope'
-  ];
-  const rows = [fields];
-  for (const entry of registerFor(interview)) {
-    for (const item of entry.items) {
-      rows.push([
-        interview.hospital, interview.respondent, departments[interview.department],
-        languages[interview.language].english, entry.record, item.id, item.topic, item.question,
-        item.status, item.response, item.flag?.text || '', packVersion, draftScope
-      ]);
-    }
-  }
-  const quoteCell = value => {
-    const safe = /^\s*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
-    return '"' + safe.replaceAll('"', '""') + '"';
-  };
-  return '﻿' + rows.map(row => row.map(quoteCell).join(',')).join('\r\n') + '\r\n';
+  return [...rows.values()];
 }
 
 export function readInterviews(storage = localStorage) {

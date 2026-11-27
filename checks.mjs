@@ -4,48 +4,51 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
-import { departments, languages, pack, spokenLines } from './site/pack.mjs';
+import { departments, languages, options, pack, records, spokenLines } from './site/pack.mjs';
 import {
-  createCsv, flagFor, newInterview, progressOf, questionsFor, readInterviews, recordAnswer, redactIdentifiers,
-  registerFor, saveInterview
+  newInterview, progressOf, questionsFor, readInterviews, recordAnswer, redactIdentifiers, registerFor, saveInterview
 } from './site/model.mjs';
+import { checkInterview, createCsv, mapFrom, recordTable } from './site/check.mjs';
 import {
-  commandIn, hasDone, interpret, isBare, isEditCommand, periodInYears, stripDone, termsIn, ynDetail
+  commandIn, hasDone, interpret, isBare, periodsIn, pickedValues, stripDone, yearsValue, ynDetail
 } from './site/voice.mjs';
 
-const sessionFor = (department, language) => newInterview({
+const sessionFor = (department, language = 'en') => newInterview({
   hospital: 'Seva Demo Hospital', respondent: 'Demo Pharmacist', department, language
 });
-const question = id => pack.find(item => item.id === id);
-const answered = (text, choice = '') => ({ status: 'answered', choice, text });
+const question = id => pack.flatMap(item => [item, ...Object.values(item.followups).flat()]).find(item => item.id === id);
 
-test('16 starters across five departments with all five language paths', () => {
-  assert.equal(pack.length, 16);
-  assert.equal(new Set(pack.map(item => item.id)).size, 16);
+// Answer by value, the way the screen stores it: 'yes', a number, or a list.
+function give(interview, id, value, text = '') {
+  const asked = question(id);
+  recordAnswer(interview, asked, asked.type === 'yes-no'
+    ? { status: 'answered', choice: value, text } : { status: 'answered', choice: '', value, text });
+}
+
+test('every record is asked the same eight questions, in all five languages', () => {
+  assert.equal(records.length, 9);
+  assert.equal(pack.length, 72);
+  assert.equal(new Set(pack.map(item => item.id)).size, 72);
   assert.deepEqual(Object.keys(languages), ['en', 'gu', 'hi', 'mr', 'kn']);
   for (const department of Object.keys(departments)) {
-    for (const language of Object.keys(languages)) {
-      const interview = sessionFor(department, language);
-      const starters = questionsFor(interview);
-      assert.ok(starters.length >= 3);
-      for (const starter of starters) {
-        assert.ok(starter.prompts[language]);
-        const answer = starter.type === 'yes-no' ? { choice: 'yes' } : { text: 'Example answer' };
-        recordAnswer(interview, starter, { status: 'answered', ...answer });
-        for (const followup of questionsFor(interview).filter(item => item.parent === starter.id)) {
-          assert.ok(followup.prompts[language]);
-          assert.equal(followup.record, starter.record);
-          recordAnswer(interview, followup, { status: 'answered', text: 'Example follow-up' });
-        }
-      }
-      assert.equal(progressOf(interview).pending, 0);
+    const interview = sessionFor(department);
+    const asked = questionsFor(interview);
+    assert.equal(asked.length, 8 * records.filter(item => item.department === department).length);
+    for (const item of asked) {
+      for (const language of Object.keys(languages)) assert.ok(item.prompts[language], item.id + ' ' + language);
+    }
+  }
+  for (const choices of Object.values(options)) {
+    for (const choice of choices) {
+      for (const language of Object.keys(languages)) assert.ok(choice.label[language], choice.id + ' ' + language);
     }
   }
 });
 
-test('every spoken line exists in every language', () => {
+test('every spoken line exists in every language and has a safe file name', () => {
   const keys = Object.keys(spokenLines('en'));
-  assert.equal(keys.length, 28);
+  assert.equal(keys.length, 4 + 4 + records.length + 8);
+  for (const key of keys) assert.match(key, /^[\w-]+$/);
   for (const language of Object.keys(languages)) {
     const lines = spokenLines(language);
     assert.deepEqual(Object.keys(lines), keys);
@@ -53,43 +56,30 @@ test('every spoken line exists in every language', () => {
   }
 });
 
-test('changing WhatsApp use from yes to no removes the obsolete follow-up', () => {
+test('the agreement question appears only when something goes outside, and goes away again', () => {
   const interview = sessionFor('pharmacy', 'gu');
-  const item = question('H4');
-  for (const answer of [{ status: 'answered', choice: 'no' }, { status: 'unsure' }, { status: 'skipped' }]) {
-    recordAnswer(interview, item, answer);
-    assert.ok(!questionsFor(interview).some(entry => entry.id === 'H4a'));
-  }
-  recordAnswer(interview, item, { status: 'answered', choice: 'yes' });
-  const followup = questionsFor(interview).find(entry => entry.id === 'H4a');
-  assert.ok(followup);
-  recordAnswer(interview, followup, { status: 'answered', text: 'Work phone' });
-  recordAnswer(interview, item, { status: 'answered', choice: 'no' });
-  assert.ok(!interview.answers.H4a);
-  assert.ok(!registerFor(interview).flatMap(row => row.items).some(entry => entry.id === 'H4a'));
+  const has = () => questionsFor(interview).some(item => item.id === 'rx-agreement');
+  give(interview, 'rx-outside', 'no');
+  assert.ok(!has());
+  give(interview, 'rx-outside', 'yes');
+  assert.ok(has());
+  give(interview, 'rx-agreement', 'no');
+  give(interview, 'rx-outside', 'no');
+  assert.ok(!has());
+  assert.ok(!interview.answers['rx-agreement']);
+  assert.equal(progressOf(interview).starters, 16);
 });
 
 test('local checkpoint restores an unfinished answer and position', () => {
   const interview = sessionFor('pharmacy', 'gu');
   const backing = new Map();
   const storage = { getItem: key => backing.get(key), setItem: (key, value) => backing.set(key, value) };
-  interview.current = 'H1';
-  interview.drafts.H1 = { text: '3 વર્ષ' };
+  interview.current = 'h1-years';
+  interview.drafts['h1-years'] = { text: '3 વર્ષ', choice: 3 };
   saveInterview(interview, storage);
   const [restored] = readInterviews(storage);
-  assert.equal(restored.current, 'H1');
-  assert.equal(restored.drafts.H1.text, '3 વર્ષ');
-});
-
-test('CSV includes multilingual answers, unanswered gaps and discovery framing', () => {
-  const interview = sessionFor('pharmacy', 'gu');
-  recordAnswer(interview, pack[0], answered('3 વર્ષ'));
-  const csv = createCsv(interview);
-  assert.match(csv, /3 વર્ષ/);
-  assert.match(csv, /"H1a"/);
-  assert.match(csv, /Unanswered/);
-  assert.match(csv, /"To check"/);
-  assert.match(csv, /For discovery and review only/);
+  assert.equal(restored.current, 'h1-years');
+  assert.equal(restored.drafts['h1-years'].choice, 3);
 });
 
 test('yes, no and unsure are understood from natural phrases', () => {
@@ -101,7 +91,71 @@ test('yes, no and unsure are understood from natural phrases', () => {
   };
   for (const [said, expected] of Object.entries(cases)) assert.equal(ynDetail(said).value, expected, said);
   assert.equal(ynDetail('work phone').value, null);
-  assert.deepEqual(ynDetail('હા... ના ના'), { value: 'no', conflict: true });
+});
+
+test('a long yes or no answer: the opening word decides, a muddle is asked again', () => {
+  const cases = {
+    'Yes they come on WhatsApp all the time, but we do not save the photo for long': 'yes',
+    'Yes it comes on WhatsApp, maybe the nurse also gets it sometimes': 'yes',
+    'We do not use WhatsApp': 'no',
+    'We don’t send anything like that': 'no',
+    'no no, we never send, only the file goes': 'no',
+    'હા, વોટ્સએપ પર આવે છે પણ save નથી કરતા': 'yes',
+    'ના, અમે નથી મોકલતા': 'no',
+    'See what happens is the relative sends a photo on the phone of whoever is on duty': null,
+    'not really, but sometimes yes': null,
+    'હા... ના ના': null,
+    'yes, sorry, no': null
+  };
+  for (const [said, expected] of Object.entries(cases)) assert.equal(ynDetail(said).value, expected, said);
+});
+
+test('years: exactly one period, otherwise ask again', () => {
+  const cases = [
+    ['I have been working here for ten years and the register we keep for two years', null],
+    ['Earlier we kept it five years but after the new software we keep it only one year', null],
+    ['we keep it for three years from the last entry', 3],
+    ['we keep it for two years and after two years we delete that', 2],
+    ['two', 2], ['5', 5], ['ત્રણ વર્ષ રાખીએ છીએ', 3], ['दो साल', 2], ['six months', 0.5], ['a year', 1],
+    ['two to three years', null], ['we never delete them', 'permanent'], ['it depends on the file', null],
+    ['to be kept in the cupboard', null]
+  ];
+  for (const [said, expected] of cases) assert.equal(yearsValue(said), expected, said);
+  assert.deepEqual(periodsIn('five years, then one year'), [5, 1]);
+  assert.deepEqual(periodsIn('पाच वर्षं'), [5]);
+  assert.deepEqual(periodsIn('૨ વરસ'), [2]);
+});
+
+test('places and details are picked out of a long story, skipping what is denied', () => {
+  const places = said => pickedValues(said, options.places);
+  assert.deepEqual(places('Paper stays in the file, and the scan goes to the computer'), ['file', 'computer']);
+  assert.deepEqual(places('after two years we delete that from the computer, the file stays in the cupboard'),
+    ['file', 'computer']);
+  assert.deepEqual(places('we do not keep it on the computer, only in the cupboard'), ['file']);
+  assert.deepEqual(places('ફાઇલ કબાટમાં રહે છે અને scan કમ્પ્યુટરમાં'), ['file', 'computer']);
+  assert.deepEqual(places('the compounder keeps a photo on his phone'), ['phone']);
+  assert.deepEqual(places('see in our hospital we are very careful, my senior taught me, everything goes in the almirah only'),
+    ['file']);
+  assert.deepEqual(places('no, only in the record room'), ['room']);
+  assert.deepEqual(places('not only the cupboard but also a pen drive'), ['file', 'computer']);
+  assert.deepEqual(places('the outside lab reports stay in a folder'), ['file']);
+  assert.deepEqual(places('it goes with the other papers'), ['file']);
+  assert.deepEqual(places('it depends who is on duty'), []);
+  assert.deepEqual(pickedValues('name, age, phone number and the medicines given', options.details),
+    ['contact', 'medical']);
+  assert.deepEqual(pickedValues('દર્દીનું નામ અને આધાર', options.details), ['contact', 'idnumber']);
+});
+
+test('what was said becomes the value the question asks for', () => {
+  assert.deepEqual(interpret(question('rx-places'), 'in the cupboard, bas'),
+    { kind: 'answer', text: 'in the cupboard', choice: '', value: ['file'] });
+  assert.equal(interpret(question('h1-years'), 'three years').value, 3);
+  assert.equal(interpret(question('rx-whatsapp'), 'yes, on the work phone').choice, 'yes');
+  assert.equal(interpret(question('h1-years'), 'I have to check').kind, 'notUnderstood');
+  assert.equal(interpret(question('h1-years'), 'not sure').kind, 'unsure');
+  assert.equal(interpret(question('rx-places'), 'skip').kind, 'skip');
+  // "delete" inside an answer is part of the answer, never an instruction to throw it away
+  assert.equal(interpret(question('rx-places'), 'after two years we delete that from the computer').kind, 'answer');
 });
 
 test('commands are obeyed only when they are the whole utterance', () => {
@@ -121,29 +175,6 @@ test('the done word closes an answer without becoming part of it', () => {
   assert.ok(!hasDone('basket of files'));
 });
 
-test('typed editing instructions are never saved as answers', () => {
-  assert.ok(isEditCommand('scratch that'));
-  assert.ok(isEditCommand('જૂનું sentence delete કરી દો અને લખો: મને નથી ખબર'));
-  assert.ok(!isEditCommand('we delete scanned copies after a month'));
-  assert.equal(interpret(question('H2'), 'delete that').kind, 'editCommand');
-});
-
-test('periods are read from digits and number words', () => {
-  assert.equal(periodInYears('3 years'), 3);
-  assert.equal(periodInYears('ત્રણ વર્ષ'), 3);
-  assert.equal(periodInYears('૨ વરસ'), 2);
-  assert.equal(periodInYears('दो साल रखते हैं'), 2);
-  assert.equal(periodInYears('पाच वर्षं'), 5);
-  assert.equal(periodInYears('six months'), 0.5);
-  assert.equal(periodInYears('in the cupboard'), null);
-});
-
-test('hospital words are picked out as chips in each script', () => {
-  assert.deepEqual(termsIn('કબાટમાં રજિસ્ટર, ફાર્માસિસ્ટ ખોલે'), ['Register', 'Cupboard', 'Pharmacist']);
-  assert.deepEqual(termsIn('sent on WhatsApp to the TPA'), ['WhatsApp', 'TPA']);
-  assert.deepEqual(termsIn('the company'), []);
-});
-
 test('numbers and IDs are hidden, in Latin or Indian digits', () => {
   assert.equal(redactIdentifiers('Aadhaar 1234 5678 9012'), 'Aadhaar [ID redacted]');
   assert.equal(redactIdentifiers('call 98765 43210'), 'call [phone redacted]');
@@ -154,18 +185,95 @@ test('numbers and IDs are hidden, in Latin or Indian digits', () => {
   assert.equal(redactIdentifiers('૩ વર્ષ'), '૩ વર્ષ');
 });
 
-test('the register raises problems first', () => {
-  const interview = sessionFor('pharmacy', 'en');
-  recordAnswer(interview, question('H1'), answered('2 years'));
-  assert.match(flagFor(question('H1'), interview.answers.H1).text, /under 3 years/);
-  assert.equal(flagFor(question('H1'), answered('3 years')), null);
-  assert.equal(flagFor(question('H1'), answered('five years')), null);
-  recordAnswer(interview, question('H4'), answered('yes', 'yes'));
-  assert.match(flagFor(question('H4'), interview.answers.H4).text, /WhatsApp/);
-  recordAnswer(interview, question('H2'), answered('my number is 9876543210'));
-  assert.match(flagFor(question('H2'), interview.answers.H2).text, /hidden/);
-  const [first] = registerFor(interview);
-  assert.ok(first.items.some(item => item.flag?.level === 'check'));
+test('the answers list shows values and words, and judges nothing', () => {
+  const interview = sessionFor('pharmacy');
+  give(interview, 'h1-years', 2, 'we keep it two years');
+  give(interview, 'h1-places', ['file', 'computer'], 'cupboard and computer');
+  const [register] = registerFor(interview);
+  const years = register.items.find(item => item.id === 'h1-years');
+  assert.deepEqual([years.response, years.words, years.status], ['2 years', 'we keep it two years', 'Answered']);
+  assert.equal(register.items.find(item => item.id === 'h1-places').response, 'File or cupboard, Computer');
+  assert.ok(register.items.every(item => !('flag' in item)));
+});
+
+const keys = interview => checkInterview(interview).mismatches.map(item => item.key);
+
+test('answers that cannot easily both be true are found, from the fixed values only', () => {
+  const interview = sessionFor('pharmacy');
+  give(interview, 'rx-named', 'yes');
+  give(interview, 'rx-locked', 'no');
+  give(interview, 'rx-whatsapp', 'yes');
+  give(interview, 'rx-places', ['outside']);
+  give(interview, 'rx-outside', 'no');
+  give(interview, 'rx-years', 3);
+  give(interview, 'rx-destroyed', 'no');
+  give(interview, 'h1-years', 'permanent');
+  give(interview, 'h1-destroyed', 'yes');
+  assert.deepEqual(keys(interview).sort(), [
+    'h1:forever-destroyed', 'rx:named-unlocked', 'rx:named-whatsapp', 'rx:outside-places', 'rx:years-destroyed'
+  ]);
+  const [card] = checkInterview(interview).mismatches.filter(item => item.key === 'rx:named-unlocked');
+  assert.deepEqual(card.answers.map(side => side.value), ['Yes', 'No']);
+});
+
+test('a mismatch goes when an answer is changed, and "both are right" holds only while they stay the same', () => {
+  const interview = sessionFor('pharmacy');
+  give(interview, 'rx-years', 3);
+  give(interview, 'rx-destroyed', 'no');
+  const [card] = checkInterview(interview).mismatches;
+  interview.confirmed[card.key] = card.signature;
+  assert.equal(checkInterview(interview).mismatches[0].confirmed, true);
+  give(interview, 'rx-years', 5);
+  assert.equal(checkInterview(interview).mismatches[0].confirmed, false);
+  give(interview, 'rx-destroyed', 'yes');
+  assert.deepEqual(keys(interview), []);
+});
+
+test('nothing is flagged for unanswered or unsure questions; they are listed as unknown', () => {
+  const interview = sessionFor('pharmacy');
+  recordAnswer(interview, question('rx-named'), { status: 'unsure', choice: '', text: 'I have to ask' });
+  recordAnswer(interview, question('rx-locked'), { status: 'skipped', choice: '', text: '' });
+  const result = checkInterview(interview);
+  assert.deepEqual([result.mismatches, result.todos], [[], []]);
+  assert.equal(result.unknowns.length, 16);
+  assert.equal(result.unknowns.find(item => item.id === 'rx-named').why, 'Not sure');
+  assert.equal(result.unknowns.find(item => item.id === 'rx-locked').why, 'Skipped');
+});
+
+test('what to look at comes out most serious first, and only the H1 period cites law', () => {
+  const interview = sessionFor('pharmacy');
+  give(interview, 'rx-whatsapp', 'yes');
+  give(interview, 'rx-outside', 'yes');
+  give(interview, 'rx-agreement', 'no');
+  give(interview, 'h1-years', 2);
+  give(interview, 'h1-places', ['computer'], 'my number is 9876543210');
+  const { todos } = checkInterview(interview);
+  assert.deepEqual(todos.map(item => item.id), ['h1-years', 'agreement', 'phone', 'computer', 'number']);
+  assert.match(todos[0].text, /rule 65/);
+  assert.ok(todos.slice(1).every(item => !/rule|Act|illegal/.test(item.text)));
+  give(interview, 'h1-years', 3);
+  assert.ok(!checkInterview(interview).todos.some(item => item.id === 'h1-years'));
+});
+
+test('the record table, picture and CSV come from the same values', () => {
+  const interview = sessionFor('pharmacy', 'gu');
+  give(interview, 'rx-places', ['file', 'phone'], 'ફાઇલ અને ફોન');
+  give(interview, 'rx-whatsapp', 'yes', 'હા');
+  give(interview, 'rx-outside', 'no');
+  give(interview, 'rx-years', 0.5);
+  const rx = recordTable(interview).find(row => row.id === 'rx');
+  assert.deepEqual([rx.cells.places, rx.cells.whatsapp, rx.cells.years, rx.cells.agreement, rx.cells.locked],
+    ['File or cupboard, Phone', 'Yes', '6 months', 'Not needed', 'Unknown']);
+  const picture = mapFrom(interview);
+  assert.deepEqual(picture.places.map(place => place.id), ['file', 'phone', 'whatsapp']);
+  assert.deepEqual(picture.links.map(link => link.risk), ['ok', 'watch', 'high']);
+  assert.equal(picture.links[0].words, 'ફાઇલ અને ફોન');
+  const csv = createCsv(interview);
+  assert.ok(csv.startsWith('﻿"Hospital"'));
+  assert.match(csv, /ફાઇલ અને ફોન/);
+  assert.match(csv, /"Answers that do not agree"/);
+  assert.match(csv, /For discovery and review only/);
+  assert.equal(csv.trim().split('\r\n').length, 3);
 });
 
 // ---- the server ----
@@ -207,7 +315,9 @@ test('without a key the app starts and says so', async () => {
       return response;
     };
     assert.equal((await get('/')).status, 200);
-    assert.match((await get('/app.mjs')).headers.get('content-type'), /javascript/);
+    for (const file of ['/app.mjs', '/check.mjs', '/map.mjs']) {
+      assert.match((await get(file)).headers.get('content-type'), /javascript/, file);
+    }
     for (const hidden of ['/audio/', '/../server.py', '/.env']) assert.equal((await get(hidden)).status, 404, hidden);
   } finally {
     server.stop();
@@ -267,4 +377,3 @@ test('.env.example lists every setting, and copying it unchanged means key not s
     server.stop();
   }
 });
-

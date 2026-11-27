@@ -1,3 +1,6 @@
+// The questions. Every question captures one fixed value: yes or no, a number of years, or items from a short list.
+// A record is one kind of paper or file a department handles; each record gets the same questions.
+
 // `reviewed` turns true only after a person who reads the language has checked the wording.
 export const languages = {
   en: { name: 'English', english: 'English', locale: 'en-IN', intro: 'Answer while you work.', reviewed: true },
@@ -16,165 +19,164 @@ export const departments = {
 };
 
 const localized = (en, gu, hi, mr, kn) => ({ en, gu, hi, mr, kn });
-const question = (id, department, record, field, type, prompts, followups = {}) => ({
-  id, department, record, field, type, prompts, followups
-});
-const afterYes = (id, field, prompts) => ({ yes: [{ id, field, prompts, type: 'text' }] });
+const record = (id, department, name, spoken) => ({ id, department, name, spoken });
 
-export const pack = [
-  question('H1', 'pharmacy', 'Schedule H1 register', 'Retention period', 'text', localized(
-    'How many years do you keep the H1 register?',
-    'H1 register કેટલાં વરસ રાખો છો?',
-    'H1 register कितने साल रखते हैं?',
-    'H1 register किती वर्षं ठेवता?',
-    'H1 register ಎಷ್ಟು ವರ್ಷ ಇಡುತ್ತೀರಿ?'
-  ), { answered: [
-    { id: 'H1a', field: 'Retention start', type: 'text', prompts: localized(
-      'When does that period start for the H1 register?',
-      'H1 register માટે એ સમય ક્યારથી ગણો છો?',
-      'H1 register के लिए यह समय कब से गिनते हैं?',
-      'H1 register साठी हा काळ कधीपासून मोजता?',
-      'H1 register‌ಗೆ ಆ ಅವಧಿಯನ್ನು ಯಾವಾಗಿನಿಂದ ಎಣಿಸುತ್ತೀರಿ?'
-    ) }
-  ] }),
-  question('H2', 'pharmacy', 'Schedule H1 register', 'Storage and access', 'text', localized(
-    'Where is the H1 register kept, and who can open it?',
-    'H1 register ક્યાં રાખો છો અને કોણ જોઈ શકે?',
-    'H1 register कहाँ रखते हैं और कौन देख सकता है?',
-    'H1 register कुठे ठेवता आणि तो कोण पाहू शकतं?',
-    'H1 register ಎಲ್ಲಿಡುತ್ತೀರಿ ಮತ್ತು ಯಾರು ನೋಡಬಹುದು?'
-  )),
-  question('H3', 'pharmacy', 'Prescriptions', 'Copies and locations', 'text', localized(
-    'After dispensing, where do the paper and digital copies of the prescription go?',
-    'દવા આપ્યા પછી prescriptionની કાગળની અને digital copy ક્યાં જાય છે?',
-    'दवा देने के बाद prescription की काग़ज़ वाली और digital copy कहाँ जाती है?',
-    'औषध दिल्यावर prescription ची कागदी आणि digital copy कुठे जाते?',
-    'ಔಷಧ ಕೊಟ್ಟ ಮೇಲೆ prescription‌ನ ಕಾಗದದ ಮತ್ತು digital copy ಎಲ್ಲಿಗೆ ಹೋಗುತ್ತವೆ?'
-  )),
-  question('H4', 'pharmacy', 'Prescriptions', 'WhatsApp use', 'yes-no', localized(
-    'Do prescriptions come in or go out on WhatsApp?',
-    'Prescription WhatsApp પર આવે છે કે મોકલો છો?',
-    'क्या prescription WhatsApp पर आते हैं या भेजते हैं?',
-    'Prescription WhatsApp वर येतात किंवा पाठवता का?',
-    'Prescription WhatsApp‌ನಲ್ಲಿ ಬರುತ್ತದೆಯೇ ಅಥವಾ ಕಳುಹಿಸುತ್ತೀರಾ?'
-  ), afterYes('H4a', 'WhatsApp device and access', localized(
-    'Whose phone or group is used, and who can see the copy?',
-    'કોનો ફોન કે group વાપરો છો અને copy કોણ જોઈ શકે?',
-    'किसका फ़ोन या group इस्तेमाल होता है और copy कौन देख सकता है?',
-    'कोणाचा फोन किंवा group वापरता आणि copy कोण पाहू शकतं?',
-    'ಯಾರ ಫೋನ್ ಅಥವಾ group ಬಳಸುತ್ತೀರಿ ಮತ್ತು copy ಯಾರು ನೋಡಬಹುದು?'
-  ))),
-  question('H5', 'lab', 'Lab reports', 'Storage and access', 'text', localized(
-    'Where are lab reports saved, and who can open them?',
-    'Lab report ક્યાં save કરો છો અને કોણ જોઈ શકે?',
-    'Lab report कहाँ save करते हैं और कौन देख सकता है?',
-    'Lab report कुठे save करता आणि तो कोण पाहू शकतं?',
-    'Lab report ಎಲ್ಲಿ save ಮಾಡುತ್ತೀರಿ ಮತ್ತು ಯಾರು ನೋಡಬಹುದು?'
-  )),
-  question('H6', 'lab', 'Lab reports', 'Report delivery and copies', 'text', localized(
-    'How do patients get their report, and where does a copy stay?',
-    'દર્દીને report કેવી રીતે મળે છે અને એની copy ક્યાં રહે છે?',
-    'मरीज़ को report कैसे मिलती है, और उसकी copy कहाँ रहती है?',
-    'रुग्णाला report कसा मिळतो आणि त्याची copy कुठे राहते?',
-    'ರೋಗಿಗೆ report ಹೇಗೆ ಸಿಗುತ್ತದೆ ಮತ್ತು ಅದರ copy ಎಲ್ಲಿ ಉಳಿಯುತ್ತದೆ?'
-  )),
-  question('H7', 'lab', 'Outsourced tests and reports', 'Outside lab', 'yes-no', localized(
-    'Do you send any tests to an outside lab?',
-    'કોઈ test બહારની labમાં મોકલો છો?',
-    'क्या कोई test बाहर की lab में भेजते हैं?',
-    'काही test बाहेरच्या lab मध्ये पाठवता का?',
-    'ಯಾವುದಾದರೂ test ಹೊರಗಿನ lab‌ಗೆ ಕಳುಹಿಸುತ್ತೀರಾ?'
-  ), afterYes('H7a', 'Outside recipient and shared data', localized(
-    'Which lab gets it, and what patient details go with the test?',
-    'કઈ labમાં મોકલો છો અને test સાથે દર્દીની કઈ વિગતો આપો છો?',
-    'किस lab में भेजते हैं और test के साथ मरीज़ की कौन-सी जानकारी जाती है?',
-    'कोणत्या lab मध्ये पाठवता आणि test सोबत रुग्णाची कोणती माहिती देता?',
-    'ಯಾವ lab‌ಗೆ ಕಳುಹಿಸುತ್ತೀರಿ ಮತ್ತು test ಜೊತೆಗೆ ರೋಗಿಯ ಯಾವ ಮಾಹಿತಿ ಹೋಗುತ್ತದೆ?'
-  ))),
-  question('H8', 'records', 'Patient case files and discharge summaries', 'Copies, storage and access', 'text', localized(
-    'After discharge, where are the patient file and discharge summary kept, and who can see them?',
-    'Discharge પછી patient file અને discharge summary ક્યાં રાખો છો અને કોણ જોઈ શકે?',
-    'Discharge के बाद patient file और discharge summary कहाँ रहती हैं और कौन देख सकता है?',
-    'Discharge नंतर patient file आणि discharge summary कुठे ठेवता आणि कोण पाहू शकतं?',
-    'Discharge ಆದ ಮೇಲೆ patient file ಮತ್ತು discharge summary ಎಲ್ಲಿಡುತ್ತೀರಿ ಮತ್ತು ಯಾರು ನೋಡಬಹುದು?'
-  )),
-  question('H9', 'records', 'Patient case files and discharge summaries', 'Retention and disposal', 'text', localized(
-    'How long do you keep patient files, from when, and what happens after that?',
-    'Patient file કેટલો સમય રાખો છો, ક્યારથી ગણો છો અને પછી તેનું શું કરો છો?',
-    'Patient file कितने समय तक रखते हैं, कब से गिनते हैं और उसके बाद क्या करते हैं?',
-    'Patient file किती काळ ठेवता, कधीपासून मोजता आणि मग तिचं काय करता?',
-    'Patient file ಎಷ್ಟು ಕಾಲ ಇಡುತ್ತೀರಿ, ಯಾವಾಗಿನಿಂದ ಎಣಿಸುತ್ತೀರಿ ಮತ್ತು ಆಮೇಲೆ ಏನು ಮಾಡುತ್ತೀರಿ?'
-  )),
-  question('H10', 'records', 'Patient case files and discharge summaries', 'Off-site storage or vendor', 'yes-no', localized(
-    'Do any patient files or backups stay outside the hospital or with a vendor?',
-    'Patient file કે backup હોસ્પિટલની બહાર કે કોઈ vendor પાસે રહે છે?',
-    'क्या कोई patient file या backup अस्पताल के बाहर या किसी vendor के पास रहता है?',
-    'काही patient file किंवा backup हॉस्पिटलच्या बाहेर किंवा vendor कडे असतो का?',
-    'ಯಾವುದಾದರೂ patient file ಅಥವಾ backup ಆಸ್ಪತ್ರೆಯ ಹೊರಗೆ ಅಥವಾ vendor ಬಳಿ ಇರುತ್ತದೆಯೇ?'
-  ), afterYes('H10a', 'Vendor, location and retrieval', localized(
-    'Where are they kept, who keeps them, and who can get them back?',
-    'એ ક્યાં અને કોની પાસે રહે છે, અને પાછાં કોણ મંગાવી શકે?',
-    'ये कहाँ और किसके पास रहते हैं, और इन्हें वापस कौन मँगा सकता है?',
-    'ते कुठे आणि कोणाकडे असतात, आणि परत कोण मागवू शकतं?',
-    'ಅವು ಎಲ್ಲಿ, ಯಾರ ಬಳಿ ಇರುತ್ತವೆ ಮತ್ತು ಯಾರು ವಾಪಸ್ ತರಿಸಬಹುದು?'
-  ))),
-  question('H11', 'billing', 'Billing and payment records', 'Data collected and purpose', 'text', localized(
-    'What patient details do you take to make the bill?',
-    'Bill બનાવવા દર્દીની કઈ વિગતો લો છો?',
-    'Bill बनाने के लिए मरीज़ की कौन-सी जानकारी लेते हैं?',
-    'Bill बनवताना रुग्णाची कोणती माहिती घेता?',
-    'Bill ಮಾಡಲು ರೋಗಿಯ ಯಾವ ಮಾಹಿತಿ ತೆಗೆದುಕೊಳ್ಳುತ್ತೀರಿ?'
-  )),
-  question('H12', 'billing', 'Insurance / TPA claim records', 'Claim sharing', 'yes-no', localized(
-    'Do you share patient documents with a TPA or insurer?',
-    'દર્દીનાં documents TPA કે insurance companyને આપો છો?',
-    'क्या मरीज़ के documents TPA या insurance company को भेजते हैं?',
-    'रुग्णाची documents TPA किंवा insurance कंपनीला पाठवता का?',
-    'ರೋಗಿಯ documents ಅನ್ನು TPA ಅಥವಾ insurance ಕಂಪನಿಗೆ ಕಳುಹಿಸುತ್ತೀರಾ?'
-  ), afterYes('H12a', 'Claim recipient, documents and channel', localized(
-    'Which documents go to whom, and how do you send them?',
-    'કયા documents કોને અને કેવી રીતે મોકલો છો?',
-    'कौन-से documents किसे और कैसे भेजते हैं?',
-    'कोणती documents कोणाला आणि कशी पाठवता?',
-    'ಯಾವ documents ಅನ್ನು ಯಾರಿಗೆ ಮತ್ತು ಹೇಗೆ ಕಳುಹಿಸುತ್ತೀರಿ?'
-  ))),
-  question('H13', 'billing', 'Insurance / TPA claim records', 'Copies, access and retention', 'text', localized(
-    'Where do claim copies stay, who can see them, and for how long?',
-    'Claimની copy ક્યાં રહે છે, કોણ જોઈ શકે અને કેટલો સમય રાખો છો?',
-    'Claim की copy कहाँ रहती है, कौन देख सकता है, और कितने समय तक रखते हैं?',
-    'Claim ची copy कुठे ठेवता, कोण पाहू शकतं आणि किती काळ ठेवता?',
-    'Claim copy ಎಲ್ಲಿರುತ್ತದೆ, ಯಾರು ನೋಡಬಹುದು ಮತ್ತು ಎಷ್ಟು ಕಾಲ ಇಡುತ್ತೀರಿ?'
-  )),
-  question('H14', 'opd', 'OPD registration and nursing notes', 'Data collected and storage', 'text', localized(
-    'What patient details do you write at OPD registration, and where?',
-    'OPD registration વખતે દર્દીની કઈ વિગતો ક્યાં નોંધો છો?',
-    'OPD registration पर मरीज़ की कौन-सी जानकारी कहाँ लिखते हैं?',
-    'OPD registration वेळी रुग्णाची कोणती माहिती कुठे लिहिता?',
-    'OPD registration ಸಮಯದಲ್ಲಿ ರೋಗಿಯ ಯಾವ ಮಾಹಿತಿಯನ್ನು ಎಲ್ಲಿ ಬರೆಯುತ್ತೀರಿ?'
-  )),
-  question('H15', 'opd', 'OPD registration and nursing notes', 'Access and handover', 'text', localized(
-    'At shift change, how do you pass patient notes to the next team?',
-    'Shift બદલાય ત્યારે patient notes બીજી teamને કેવી રીતે આપો છો?',
-    'Shift बदलने पर patient notes अगली team को कैसे देते हैं?',
-    'Shift बदलताना patient notes पुढच्या team ला कसे देता?',
-    'Shift ಬದಲಾದಾಗ patient notes ಅನ್ನು ಮುಂದಿನ team‌ಗೆ ಹೇಗೆ ಕೊಡುತ್ತೀರಿ?'
-  )),
-  question('H16', 'opd', 'ABHA-linked OPD records', 'ABHA use', 'yes-no', localized(
-    'Do you use a patient’s ABHA number at the OPD desk?',
-    'OPD desk પર દર્દીનો ABHA number વાપરો છો?',
-    'क्या OPD desk पर मरीज़ का ABHA number इस्तेमाल करते हैं?',
-    'OPD desk वर रुग्णाचा ABHA number वापरता का?',
-    'OPD desk‌ನಲ್ಲಿ ರೋಗಿಯ ABHA number ಬಳಸುತ್ತೀರಾ?'
-  ), afterYes('H16a', 'ABHA purpose, link and access', localized(
-    'What do you link it to, and who can see the linked record?',
-    'એને શેની સાથે link કરો છો અને એ record કોણ જોઈ શકે?',
-    'उसे किससे link करते हैं और जुड़ा record कौन देख सकता है?',
-    'तो कशाशी link करता आणि जोडलेला record कोण पाहू शकतं?',
-    'ಅದನ್ನು ಯಾವುದಕ್ಕೆ link ಮಾಡುತ್ತೀರಿ ಮತ್ತು ಆ record ಯಾರು ನೋಡಬಹುದು?'
-  )))
+export const records = [
+  record('h1', 'pharmacy', 'Schedule H1 register',
+    localized('H1 register', 'H1 register', 'H1 register', 'H1 register', 'H1 register')),
+  record('rx', 'pharmacy', 'Prescriptions',
+    localized('prescriptions', 'prescription', 'prescription', 'prescription', 'prescription')),
+  record('lab', 'lab', 'Lab reports',
+    localized('lab reports', 'lab report', 'lab report', 'lab report', 'lab report')),
+  record('outlab', 'lab', 'Outsourced tests and reports',
+    localized('outside test reports', 'બહારની labના test report', 'बाहर की lab की test report',
+      'बाहेरच्या lab चे test report', 'ಹೊರಗಿನ lab test report')),
+  record('case', 'records', 'Patient case files and discharge summaries',
+    localized('patient case files', 'patient file', 'patient file', 'patient file', 'patient file')),
+  record('bill', 'billing', 'Billing and payment records',
+    localized('bills', 'bill', 'bill', 'bill', 'bill')),
+  record('claim', 'billing', 'Insurance / TPA claim records',
+    localized('insurance claim papers', 'insurance claim', 'insurance claim', 'insurance claim', 'insurance claim')),
+  record('opd', 'opd', 'OPD registration and nursing notes',
+    localized('OPD notes', 'OPD notes', 'OPD notes', 'OPD notes', 'OPD notes')),
+  record('abha', 'opd', 'ABHA-linked OPD records',
+    localized('ABHA records', 'ABHA record', 'ABHA record', 'ABHA record', 'ABHA record'))
 ];
 
-export const packVersion = 'Hospital discovery 1.0';
+// The fixed values a spoken answer is reduced to. `forms` are words staff use, in any of the five languages.
+const option = (id, label, forms) => ({ id, label, forms });
+
+export const options = {
+  details: [
+    option('contact', localized('Name or contact', 'નામ કે સંપર્ક', 'नाम या संपर्क', 'नाव किंवा संपर्क', 'ಹೆಸರು ಅಥವಾ ಸಂಪರ್ಕ'),
+      ['name', 'names', 'address', 'phone number', 'mobile number', 'contact', 'age', 'gender',
+        'નામ', 'સરનામું', 'સરનામા', 'ફોન નંબર', 'મોબાઇલ નંબર', 'ઉંમર',
+        'नाम', 'पता', 'फोन नंबर', 'फ़ोन नंबर', 'मोबाइल नंबर', 'उम्र', 'नाव', 'पत्ता', 'वय',
+        'ಹೆಸರು', 'ವಿಳಾಸ', 'ಫೋನ್ ನಂಬರ್', 'ವಯಸ್ಸು']),
+    option('medical', localized('Medical details', 'સારવારની વિગતો', 'इलाज की जानकारी', 'उपचाराची माहिती', 'ವೈದ್ಯಕೀಯ ವಿವರ'),
+      ['medicine', 'medicines', 'medical', 'drug', 'drugs', 'dose', 'diagnosis', 'disease', 'illness', 'report', 'reports',
+        'test', 'tests', 'result', 'results', 'treatment', 'history',
+        'દવા', 'રોગ', 'બીમારી', 'રિપોર્ટ', 'ટેસ્ટ', 'સારવાર', 'નિદાન',
+        'दवा', 'दवाई', 'बीमारी', 'रोग', 'रिपोर्ट', 'जांच', 'जाँच', 'इलाज', 'औषध', 'आजार', 'निदान', 'तपासणी', 'उपचार',
+        'ಔಷಧ', 'ರೋಗ', 'ವರದಿ', 'ಪರೀಕ್ಷೆ', 'ಚಿಕಿತ್ಸೆ']),
+    option('idnumber', localized('ID number', 'ID નંબર', 'ID नंबर', 'ID क्रमांक', 'ID ಸಂಖ್ಯೆ'),
+      ['aadhaar', 'aadhar', 'abha', 'id', 'id number', 'uhid', 'mrd number', 'registration number', 'pan card',
+        'આધાર', 'આભા', 'આઈડી', 'आधार', 'आभा', 'आईडी', 'ಆಧಾರ್', 'ಆಭಾ']),
+    option('payment', localized('Payment', 'પેમેન્ટ', 'भुगतान', 'पेमेंट', 'ಪಾವತಿ'),
+      ['payment', 'payments', 'bill', 'amount', 'money', 'fee', 'fees', 'charges', 'bank', 'upi', 'card', 'insurance',
+        'પૈસા', 'બિલ', 'પેમેન્ટ', 'ફી', 'पैसा', 'पैसे', 'भुगतान', 'बिल', 'फीस', 'पेमेंट', 'ಹಣ', 'ಬಿಲ್', 'ಪಾವತಿ'])
+  ],
+  places: [
+    option('file', localized('File or cupboard', 'ફાઇલ કે કબાટ', 'फ़ाइल या अलमारी', 'फाईल किंवा कपाट', 'ಫೈಲ್ ಅಥವಾ ಕಪಾಟು'),
+      ['file', 'files', 'folder', 'paper', 'papers', 'cupboard', 'almirah', 'almira', 'rack', 'drawer', 'shelf', 'box',
+        'counter', 'ફાઇલ', 'ફાઈલ', 'કબાટ', 'અલમારી', 'કાગળ',
+        'फ़ाइल', 'फाइल', 'अलमारी', 'काग़ज़', 'कागज', 'दराज', 'फाईल', 'कपाट', 'कागद',
+        'ಫೈಲ್', 'ಕಪಾಟ', 'ಬೀರು', 'ಕಾಗದ']),
+    option('room', localized('Record room', 'રેકોર્ડ રૂમ', 'रिकॉर्ड रूम', 'रेकॉर्ड रूम', 'ರೆಕಾರ್ಡ್ ರೂಮ್'),
+      ['record room', 'records room', 'store room', 'storeroom', 'mrd',
+        'રેકોર્ડ રૂમ', 'સ્ટોર રૂમ', 'रिकॉर्ड रूम', 'स्टोर रूम', 'रेकॉर्ड रूम', 'ರೆಕಾರ್ಡ್ ರೂಮ್']),
+    option('computer', localized('Computer', 'કમ્પ્યુટર', 'कंप्यूटर', 'संगणक', 'ಕಂಪ್ಯೂಟರ್'),
+      ['computer', 'pc', 'laptop', 'software', 'system', 'server', 'backup', 'pendrive', 'pen drive', 'hard disk',
+        'કમ્પ્યુટર', 'કમ્પ્યૂટર', 'સિસ્ટમ', 'સર્વર', 'कंप्यूटर', 'कम्प्यूटर', 'सिस्टम', 'सर्वर', 'संगणक',
+        'ಕಂಪ್ಯೂಟರ್', 'ಸರ್ವರ್']),
+    option('phone', localized('Phone', 'ફોન', 'फ़ोन', 'फोन', 'ಫೋನ್'),
+      ['phone', 'phones', 'mobile', 'whatsapp', 'ફોન', 'મોબાઇલ', 'મોબાઈલ', 'વોટ્સએપ',
+        'फ़ोन', 'फोन', 'मोबाइल', 'व्हाट्सएप', 'व्हाट्सऐप', 'व्हॉट्सॲप', 'ಫೋನ್', 'ಮೊಬೈಲ್', 'ವಾಟ್ಸಾಪ್']),
+    option('outside', localized('Cloud or outside', 'Cloud કે બહાર', 'Cloud या बाहर', 'Cloud किंवा बाहेर', 'Cloud ಅಥವಾ ಹೊರಗೆ'),
+      ['cloud', 'vendor', 'godown', 'warehouse', 'outside', 'google drive',
+        'ક્લાઉડ', 'વેન્ડર', 'ગોડાઉન', 'બહાર', 'क्लाउड', 'वेंडर', 'गोदाम', 'बाहर', 'बाहेर', 'व्हेंडर',
+        'ಕ್ಲೌಡ್', 'ವೆಂಡರ್', 'ಹೊರಗೆ'])
+  ]
+};
+
+export const unitLabels = {
+  years: localized('years', 'વર્ષ', 'साल', 'वर्षं', 'ವರ್ಷ'),
+  months: localized('months', 'મહિના', 'महीने', 'महिने', 'ತಿಂಗಳು'),
+  permanent: localized('Permanently', 'કાયમ', 'हमेशा', 'कायम', 'ಶಾಶ್ವತವಾಗಿ')
+};
+
+const detailsPrompt = name => localized(
+  `What patient details are in the ${name.en}?`,
+  `${name.gu}માં દર્દીની કઈ વિગતો હોય છે?`,
+  `${name.hi} में मरीज़ की कौन-सी जानकारी होती है?`,
+  `${name.mr} मध्ये रुग्णाची कोणती माहिती असते?`,
+  `${name.kn}‌ನಲ್ಲಿ ರೋಗಿಯ ಯಾವ ಮಾಹಿತಿ ಇರುತ್ತದೆ?`
+);
+
+// Asked for every record, in this order. The first one names the record; the rest say "this".
+const template = [
+  { key: 'details', field: 'Patient details', type: 'pick', options: 'details' },
+  { key: 'places', field: 'Where kept', type: 'pick', options: 'places', prompts: localized(
+    'Where do you keep it? Name all places.',
+    'આ ક્યાં રાખો છો? બધી જગ્યા કહો.',
+    'इसे कहाँ रखते हैं? सारी जगहें बताइए।',
+    'हे कुठे ठेवता? सगळ्या जागा सांगा.',
+    'ಇದನ್ನು ಎಲ್ಲಿಡುತ್ತೀರಿ? ಎಲ್ಲ ಜಾಗಗಳನ್ನು ಹೇಳಿ.') },
+  { key: 'locked', field: 'Locked or password', type: 'yes-no', prompts: localized(
+    'Is this kept locked or behind a password?',
+    'શું આ તાળામાં કે password પાછળ રહે છે?',
+    'क्या यह ताले में या password के पीछे रहता है?',
+    'हे कुलुपात किंवा password मागे राहतं का?',
+    'ಇದು ಬೀಗ ಅಥವಾ password ಹಿಂದೆ ಇರುತ್ತದೆಯೇ?') },
+  { key: 'named', field: 'Named people only', type: 'yes-no', prompts: localized(
+    'Can only named people open this?',
+    'શું ફક્ત નક્કી કરેલા લોકો જ આ ખોલી શકે?',
+    'क्या इसे सिर्फ़ तय लोग ही खोल सकते हैं?',
+    'हे फक्त ठरलेली माणसंच उघडू शकतात का?',
+    'ಇದನ್ನು ನಿಗದಿತ ಜನರು ಮಾತ್ರ ತೆರೆಯಬಹುದೇ?') },
+  { key: 'whatsapp', field: 'On WhatsApp', type: 'yes-no', prompts: localized(
+    'Does any of this go on WhatsApp?',
+    'શું આમાંથી કંઈ WhatsApp પર જાય છે?',
+    'क्या इसमें से कुछ WhatsApp पर जाता है?',
+    'यातलं काही WhatsApp वर जातं का?',
+    'ಇದರಲ್ಲಿ ಏನಾದರೂ WhatsApp‌ನಲ್ಲಿ ಹೋಗುತ್ತದೆಯೇ?') },
+  { key: 'outside', field: 'Goes outside the hospital', type: 'yes-no', prompts: localized(
+    'Does anyone outside the hospital get this?',
+    'શું હોસ્પિટલની બહાર કોઈને આ મળે છે?',
+    'क्या अस्पताल के बाहर किसी को यह मिलता है?',
+    'हॉस्पिटलच्या बाहेर कुणाला हे मिळतं का?',
+    'ಆಸ್ಪತ್ರೆಯ ಹೊರಗಿನವರಿಗೆ ಇದು ಸಿಗುತ್ತದೆಯೇ?'),
+  followup: { key: 'agreement', field: 'Written agreement', type: 'yes-no', prompts: localized(
+    'Is there a written agreement with them?',
+    'તેમની સાથે લેખિત કરાર છે?',
+    'क्या उनके साथ लिखित समझौता है?',
+    'त्यांच्याशी लेखी करार आहे का?',
+    'ಅವರ ಜೊತೆ ಲಿಖಿತ ಒಪ್ಪಂದ ಇದೆಯೇ?') } },
+  { key: 'years', field: 'Years kept', type: 'years', prompts: localized(
+    'How many years do you keep this?',
+    'આ કેટલાં વરસ રાખો છો?',
+    'इसे कितने साल रखते हैं?',
+    'हे किती वर्षं ठेवता?',
+    'ಇದನ್ನು ಎಷ್ಟು ವರ್ಷ ಇಡುತ್ತೀರಿ?') },
+  { key: 'destroyed', field: 'Destroyed afterwards', type: 'yes-no', prompts: localized(
+    'After that, is it destroyed or deleted?',
+    'એ પછી આનો નાશ કરો છો કે delete કરો છો?',
+    'उसके बाद इसे नष्ट या delete करते हैं?',
+    'त्यानंतर हे नष्ट किंवा delete करता का?',
+    'ಅದರ ನಂತರ ಇದನ್ನು ನಾಶ ಅಥವಾ delete ಮಾಡುತ್ತೀರಾ?') }
+];
+
+// `id` names the answer, `line` names the spoken wording (shared by all records except the first question).
+function build(item, owner) {
+  const first = item.key === 'details';
+  return {
+    id: `${owner.id}-${item.key}`,
+    key: item.key,
+    line: first ? `details-${owner.id}` : item.key,
+    recordId: owner.id,
+    record: owner.name,
+    department: owner.department,
+    field: item.field,
+    type: item.type,
+    options: item.options,
+    prompts: first ? detailsPrompt(owner.spoken) : item.prompts,
+    followups: item.followup ? { yes: [build(item.followup, owner)] } : {}
+  };
+}
+
+export const pack = records.flatMap(owner => template.map(item => build(item, owner)));
+
+export const packVersion = 'Hospital discovery 2.0';
 
 export const answerLabels = localized(
   ['Yes', 'No', 'Unsure', 'Skip'],
@@ -192,13 +194,33 @@ export const voiceHelp = localized(
   'ಮಾತನಾಡಿ ನಿಲ್ಲಿಸಿ. ತಪ್ಪಾಗಿ ಕೇಳಿಸಿದರೆ “ಇಲ್ಲ” ಎಂದು ಹೇಳಿ. “ಮುಂದೆ”, “ಮತ್ತೆ”, “ಹಿಂದೆ” ಅಥವಾ “ನಿಲ್ಲಿ” ಎಂದೂ ಹೇಳಬಹುದು.'
 );
 
-export const pickerPrompt = localized(
-  'Say yes, no, or not sure.',
-  'હા, ના, કે ખબર નથી કહો.',
-  'हाँ, नहीं, या पता नहीं कहें।',
-  'हो, नाही, किंवा माहीत नाही म्हणा.',
-  'ಹೌದು, ಇಲ್ಲ, ಅಥವಾ ಗೊತ್ತಿಲ್ಲ ಎಂದು ಹೇಳಿ.'
-);
+// Said when an answer did not contain the value the question asks for.
+export const retryPrompts = {
+  pick: localized(
+    'Say yes, no, or not sure.',
+    'હા, ના, કે ખબર નથી કહો.',
+    'हाँ, नहीं, या पता नहीं कहें।',
+    'हो, नाही, किंवा माहीत नाही म्हणा.',
+    'ಹೌದು, ಇಲ್ಲ, ಅಥವಾ ಗೊತ್ತಿಲ್ಲ ಎಂದು ಹೇಳಿ.'),
+  'say-number': localized(
+    'Just the number of years, please.',
+    'ફક્ત કેટલાં વરસ, એ કહો.',
+    'बस कितने साल, यह बताइए।',
+    'फक्त किती वर्षं, ते सांगा.',
+    'ಎಷ್ಟು ವರ್ಷ ಅಷ್ಟೇ ಹೇಳಿ.'),
+  'say-places': localized(
+    'Please name the places: file, record room, computer, phone, or outside.',
+    'જગ્યા કહો: ફાઇલ, રેકોર્ડ રૂમ, કમ્પ્યુટર, ફોન, કે બહાર.',
+    'जगह बताइए: फ़ाइल, रिकॉर्ड रूम, कंप्यूटर, फ़ोन, या बाहर।',
+    'जागा सांगा: फाईल, रेकॉर्ड रूम, संगणक, फोन, किंवा बाहेर.',
+    'ಜಾಗ ಹೇಳಿ: ಫೈಲ್, ರೆಕಾರ್ಡ್ ರೂಮ್, ಕಂಪ್ಯೂಟರ್, ಫೋನ್, ಅಥವಾ ಹೊರಗೆ.'),
+  'say-details': localized(
+    'Please name them: name, medical details, ID number, or payment.',
+    'કહો: નામ, સારવારની વિગત, ID નંબર, કે પેમેન્ટ.',
+    'बताइए: नाम, इलाज की जानकारी, ID नंबर, या भुगतान।',
+    'सांगा: नाव, उपचाराची माहिती, ID क्रमांक, किंवा पेमेंट.',
+    'ಹೇಳಿ: ಹೆಸರು, ವೈದ್ಯಕೀಯ ವಿವರ, ID ಸಂಖ್ಯೆ, ಅಥವಾ ಪಾವತಿ.')
+};
 
 const againPrompt = localized(
   'Please say it again.',
@@ -206,14 +228,6 @@ const againPrompt = localized(
   'फिर से बोलिए।',
   'पुन्हा सांगा.',
   'ಮತ್ತೊಮ್ಮೆ ಹೇಳಿ.'
-);
-
-const editPrompt = localized(
-  'That sounded like an editing instruction. Say the answer again.',
-  'એ સુધારાની સૂચના લાગી. જવાબ ફરી બોલો.',
-  'वह सुधार का निर्देश लगा। जवाब फिर से बोलिए।',
-  'ती दुरुस्तीची सूचना वाटली. उत्तर पुन्हा सांगा.',
-  'ಅದು ತಿದ್ದುಪಡಿಯ ಸೂಚನೆಯಂತೆ ಕೇಳಿಸಿತು. ಉತ್ತರವನ್ನು ಮತ್ತೆ ಹೇಳಿ.'
 );
 
 const pausedPrompt = localized(
@@ -225,26 +239,25 @@ const pausedPrompt = localized(
 );
 
 const donePrompt = localized(
-  'Finished. Please check the marked rows.',
-  'પૂરું થયું. નિશાની કરેલી હરોળ તપાસો.',
-  'पूरा हो गया। निशान वाली पंक्तियाँ जाँच लीजिए।',
-  'पूर्ण झालं. खूण केलेल्या ओळी तपासा.',
-  'ಮುಗಿಯಿತು. ಗುರುತು ಮಾಡಿದ ಸಾಲುಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.'
+  'That is all. Look through your answers, then press Check my answers.',
+  'પૂરું થયું. તમારા જવાબ જોઈ લો, પછી Check my answers દબાવો.',
+  'पूरा हो गया। अपने जवाब देख लीजिए, फिर Check my answers दबाइए।',
+  'पूर्ण झालं. तुमची उत्तरं पाहा, मग Check my answers दाबा.',
+  'ಮುಗಿಯಿತು. ನಿಮ್ಮ ಉತ್ತರಗಳನ್ನು ನೋಡಿ, ನಂತರ Check my answers ಒತ್ತಿ.'
 );
 
 // Every sentence the app says aloud, by key. tools/make_audio.py records exactly these.
 export function spokenLines(lang) {
   const lines = {
     intro: languages[lang].intro,
-    pick: pickerPrompt[lang],
     again: againPrompt[lang],
-    edit: editPrompt[lang],
     paused: pausedPrompt[lang],
     done: donePrompt[lang]
   };
+  for (const [key, text] of Object.entries(retryPrompts)) lines[key] = text[lang];
   for (const item of pack) {
-    lines[item.id] = item.prompts[lang];
-    for (const followup of Object.values(item.followups).flat()) lines[followup.id] = followup.prompts[lang];
+    lines[item.line] = item.prompts[lang];
+    for (const followup of Object.values(item.followups).flat()) lines[followup.line] = followup.prompts[lang];
   }
   return lines;
 }

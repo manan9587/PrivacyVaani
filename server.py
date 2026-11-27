@@ -52,7 +52,7 @@ STT_MODEL = setting("STT_MODEL", "gemini-3.5-transcribe")
 PORT = int(setting("PORT", "8080"))
 DAILY_LIMIT = int(setting("VOICE_DAILY_LIMIT", "600"))
 MINUTE_LIMIT = int(setting("VOICE_MINUTE_LIMIT", "60"))
-MAX_AUDIO_BYTES = 600_000  # the app stops at 25 seconds; this leaves room for any browser's bitrate
+MAX_AUDIO_BYTES = 1_500_000  # the app stops at 60 seconds; this leaves room for any browser's bitrate
 
 LANGUAGES = {"en-IN", "gu-IN", "hi-IN", "mr-IN", "kn-IN"}
 AUDIO_TYPES = {
@@ -67,6 +67,7 @@ AUDIO_TYPES = {
 VOCABULARY = [
     "H1 register", "Schedule H1", "prescription", "discharge summary", "case file", "OPD", "TPA",
     "ABHA", "insurance", "claim", "lab report", "WhatsApp", "backup", "server", "vendor", "register",
+    "almirah", "cupboard", "record room", "MRD", "UHID", "Aadhaar", "cloud",
 ]
 
 

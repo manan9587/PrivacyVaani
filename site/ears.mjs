@@ -9,8 +9,12 @@ const Recognition = typeof window === 'undefined' ? undefined :
 
 export const browserCanListen = () => Boolean(Recognition);
 
+// Short answers close quickly. Someone telling it as a story pauses for breath, so after a long stretch of
+// speech the app waits longer before deciding they have finished.
+const LONG_TALK = 8000;
 const SILENCE_AFTER_SPEECH = 1600;
-const LONGEST_ANSWER = 25000;
+const SILENCE_AFTER_LONG_TALK = 3000;
+const LONGEST_ANSWER = 60000;
 
 // Says whether the microphone is clearly louder than the room's own noise.
 function speechDetector(analyser) {
@@ -118,6 +122,7 @@ export function createEars() {
       const started = performance.now();
       let loudFrames = 0;
       let heard = false;
+      let heardAt = started;
       let lastLoud = started;
       let cancelled = false;
       let meter;
@@ -166,9 +171,11 @@ export function createEars() {
         if (loud) lastLoud = now;
         if (!heard && loudFrames >= 2) {
           heard = true;
+          heardAt = now;
           onSpeech?.();
         }
-        const silentTooLong = heard ? now - lastLoud > SILENCE_AFTER_SPEECH : now - started > maxWait;
+        const patience = lastLoud - heardAt > LONG_TALK ? SILENCE_AFTER_LONG_TALK : SILENCE_AFTER_SPEECH;
+        const silentTooLong = heard ? now - lastLoud > patience : now - started > maxWait;
         if (silentTooLong || now - started > LONGEST_ANSWER) stop();
       }, 80);
 
@@ -184,6 +191,7 @@ export function createEars() {
       let recognition;
       let closed = false;
       let heard = false;
+      let heardAt = 0;
       let waitTimer;
       let closeTimer;
 
@@ -216,6 +224,7 @@ export function createEars() {
           if (closed || !results.some(result => result[0].transcript.trim())) return;
           if (!heard) {
             heard = true;
+            heardAt = performance.now();
             onSpeech?.();
           }
           clearTimeout(waitTimer);
@@ -228,7 +237,8 @@ export function createEars() {
           }
           onWorking?.(heardSoFar());
           // A pause splits one answer into pieces: wait for quiet before closing it.
-          closeTimer = setTimeout(done, hasDone(heardSoFar()) ? 350 : 2000);
+          const patience = performance.now() - heardAt > LONG_TALK ? 3500 : 2000;
+          closeTimer = setTimeout(done, hasDone(heardSoFar()) ? 350 : patience);
         };
         recognition.onerror = event => {
           if (event.error === 'no-speech' || event.error === 'aborted') return;

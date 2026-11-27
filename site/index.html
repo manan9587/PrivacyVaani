@@ -66,8 +66,8 @@
             <h2>From talk to register</h2>
             <dl class="guide">
               <div><dt>It asks aloud</dt><dd>In your language, one short question at a time.</dd></div>
-              <div><dt>You just answer</dt><dd>It shows what it understood and moves on. Say “no” if it is wrong.</dd></div>
-              <div><dt>Problems rise to the top</dt><dd>The draft register lists what to check first.</dd></div>
+              <div><dt>You just answer</dt><dd>Talk freely. It picks out the answer and moves on. Say “no” if it is wrong.</dd></div>
+              <div><dt>Then a final check</dt><dd>Answers that don’t agree, what to look at, and where each record goes.</dd></div>
             </dl>
           </div>
           <p class="aside-note">A discovery aid for staff who know where records travel. It does not certify compliance.</p>
@@ -89,7 +89,7 @@
       </div>
       <div class="progress-box">
         <span id="progress-text"></span>
-        <progress id="progress" value="0" max="4" aria-label="Starter questions reviewed"></progress>
+        <progress id="progress" value="0" max="8" aria-label="Questions answered"></progress>
       </div>
       <div class="question-card">
         <div class="question-meta"><span id="question-tag"></span><span id="question-id"></span></div>
@@ -112,8 +112,8 @@
         <p class="voice-note" id="voice-note" role="status"></p>
       </div>
       <form id="answer-form" class="answer-card">
-        <div id="answer-choices" class="choices" hidden></div>
-        <label for="answer-input" id="answer-label">Your answer</label>
+        <div id="answer-choices" class="choices"></div>
+        <label for="answer-input" id="answer-label">Your words</label>
         <textarea id="answer-input" rows="2" maxlength="2400" placeholder="Your words appear here"></textarea>
         <p class="field-help" id="answer-note"></p>
         <div class="answer-actions">
@@ -136,18 +136,59 @@
         <span class="save-chip" id="register-save"></span>
       </div>
       <div class="register-heading">
-        <p class="eyebrow">INTERVIEW OUTPUT</p>
-        <h1 id="register-title" tabindex="-1">Draft data handling register</h1>
-        <p id="register-scope">For discovery and review only. Does not certify compliance.</p>
+        <p class="eyebrow">INTERVIEW FINISHED</p>
+        <h1 id="register-title" tabindex="-1">Your answers</h1>
+        <p>Edit anything that is wrong. Nothing is judged until you ask for the check.</p>
         <dl class="register-meta" id="register-meta"></dl>
         <div class="register-actions no-print">
-          <button class="button primary" type="button" id="export-button">Download CSV</button>
-          <button class="button secondary" type="button" id="print-button">Print</button>
+          <button class="button primary" type="button" id="check-button">I’m done, check my answers</button>
           <button class="button secondary" type="button" id="continue-button">Continue interview</button>
         </div>
       </div>
       <p class="register-note" id="register-summary"></p>
       <div id="register-rows" class="register-rows"></div>
+    </section>
+
+    <section id="check" class="register" hidden aria-labelledby="check-title">
+      <div class="workspace-top no-print">
+        <button type="button" class="text-button" id="check-home">All interviews</button>
+        <span class="save-chip" id="check-save"></span>
+      </div>
+      <div class="register-heading">
+        <p class="eyebrow" id="check-eyebrow"></p>
+        <h1 id="check-title" tabindex="-1">Final check</h1>
+        <p id="check-scope"></p>
+        <dl class="register-meta" id="check-meta"></dl>
+        <div class="register-actions no-print">
+          <button class="button primary" type="button" id="export-button">Download CSV</button>
+          <button class="button secondary" type="button" id="print-button">Print</button>
+          <button class="button secondary" type="button" id="check-back">Back to my answers</button>
+        </div>
+      </div>
+      <p class="register-note" id="check-summary"></p>
+
+      <article class="record-card">
+        <h2>Answers that don’t agree</h2>
+        <div id="check-mismatches"></div>
+      </article>
+      <article class="record-card">
+        <h2>What to look at</h2>
+        <ul id="check-todos" class="check-list"></ul>
+      </article>
+      <article class="record-card" id="check-unknown-box">
+        <h2>Still unknown</h2>
+        <ul id="check-unknowns" class="check-list"></ul>
+      </article>
+      <article class="record-card" id="check-map-box">
+        <h2>Where each record goes</h2>
+        <div id="check-map" class="map"></div>
+        <p class="map-key"><span class="ok">Inside</span><span class="watch">Look at it</span><span class="high">Leaves or exposed</span></p>
+        <p class="map-words" id="map-words" role="status"></p>
+      </article>
+      <article class="record-card">
+        <h2>The record</h2>
+        <div class="table-scroll"><table id="check-table" class="record-table"></table></div>
+      </article>
     </section>
 
     <p id="global-status" class="global-status" role="status" hidden></p>

@@ -1,9 +1,13 @@
-import { answerLabels, departments, languages, spokenLines, voiceHelp } from './pack.mjs';
+import { answerLabels, departments, languages, options, spokenLines, voiceHelp } from './pack.mjs';
 import {
-  createCsv, draftScope, draftTitle, newInterview, progressOf, questionsFor, readInterviews,
+  draftScope, draftTitle, newInterview, optionLabel, periodText, progressOf, questionsFor, readInterviews,
   recordAnswer, redactIdentifiers, registerFor, removeInterview, saveInterview, storageKey
 } from './model.mjs';
-import { clean, commandIn, hasDone, interpret, isBare, isEditCommand, stripDone, termsIn, ynDetail } from './voice.mjs';
+import {
+  clean, commandIn, hasDone, interpret, isBare, pickedValues, startsWithNo, stripDone, yearsValue, ynDetail
+} from './voice.mjs';
+import { checkInterview, createCsv, mapFrom, recordTable, TABLE_COLUMNS } from './check.mjs';
+import { drawMap } from './map.mjs';
 import { browserCanListen, createEars, openVoiceWatch } from './ears.mjs';
 import { createMouth } from './mouth.mjs';
 
@@ -11,6 +15,7 @@ const byId = id => document.getElementById(id);
 const setup = byId('setup');
 const interviewView = byId('interview');
 const registerView = byId('register');
+const checkView = byId('check');
 const setupForm = byId('setup-form');
 const answerForm = byId('answer-form');
 const answerInput = byId('answer-input');
@@ -29,6 +34,7 @@ const TYPED_CONFIRM_MS = 6000; // Wispr Flow delivers words only after you stop,
 const QUIET_AFTER_TALK_MS = 5000;  // after talking stops, time for Wispr Flow to deliver the words
 const LONGEST_HOLD_MS = 20000;     // a noisy room must not hold the interview for ever
 const LATE_NO_MS = 15000;          // a "no" this soon after moving on means the answer just saved
+const YEAR_CHOICES = ['1', '2', '3', '5', '10', 'permanent'];
 const STATE_TEXT = {
   speaking: 'Asking…',
   listening: 'Listening. Speak now.',
@@ -48,7 +54,8 @@ const mouth = createMouth();
 
 let interview;
 let current;
-let choice = '';
+let choice = '';          // the value shown: 'yes', a number of years, or a list of items
+let tapped = false;       // the value was tapped, so typed words are detail
 let pending = null;       // the answer waiting in the correction window
 let deletionTarget;
 let storageProblem = '';
@@ -67,7 +74,7 @@ let holdCountdown;        // set only while a typed or Wispr Flow answer is coun
 let voiceWatch;           // notices talking while Wispr Flow does the listening
 let watchRequest = 0;
 let movedOnAt = 0;
-let editing = false;      // one entry is being corrected from the register
+let editing = false;      // 'register' or 'check' while one answer is being corrected from that screen
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -83,19 +90,23 @@ function button(label, handler, style = 'secondary') {
   return control;
 }
 
+let announceTimer;
 function announce(message) {
+  clearTimeout(announceTimer);
   byId('global-status').textContent = message;
   byId('global-status').hidden = !message;
+  // It floats over the page, so it goes by itself. A failure to save stays until it is closed.
+  if (message && message !== storageProblem) announceTimer = setTimeout(() => announce(''), 9000);
 }
 
 function moveTo(view, heading) {
-  for (const section of [setup, interviewView, registerView]) section.hidden = section !== view;
+  for (const section of [setup, interviewView, registerView, checkView]) section.hidden = section !== view;
   window.scrollTo(0, 0);
   heading?.focus({ preventScroll: true });
 }
 
 function showSaveStatus() {
-  for (const id of ['interview-save', 'register-save']) {
+  for (const id of ['interview-save', 'register-save', 'check-save']) {
     const badge = byId(id);
     badge.textContent = storageProblem ? 'Local save failed' : 'Saved in this browser';
     badge.classList.toggle('warning', !!storageProblem);
@@ -228,16 +239,17 @@ function halt() {
   stopCountdown();
 }
 
+// The value the app took from the answer, shown so that a wrong one can be seen at once.
 function showChips(answer) {
   chips.replaceChildren();
   if (!answer || !current) return;
-  const labels = answerLabels[interview.language];
+  const language = interview.language;
   const add = (text, kind) => chips.append(element('span', text, 'chip' + (kind ? ' ' + kind : '')));
-  if (answer.status === 'unsure') add(labels[2], 'warn');
-  else if (current.type === 'yes-no') add(labels[answer.choice === 'yes' ? 0 : 1], 'main');
-  for (const term of termsIn(answer.text)) add(term);
+  if (answer.status === 'unsure') add(answerLabels[language][2], 'warn');
+  else if (current.type === 'yes-no') add(answerLabels[language][answer.choice === 'yes' ? 0 : 1], 'main');
+  else if (current.type === 'years') add(periodText(answer.value, language), 'main');
+  else for (const id of answer.value) add(optionLabel(current, id, language), 'main');
   if (redactIdentifiers(answer.text) !== answer.text) add('Number hidden', 'warn');
-  if (answer.flag) add(answer.flag, 'warn');
 }
 
 // ---- saved interviews ----
@@ -259,12 +271,12 @@ function updateSaved() {
     const { starters, handled, pending: open } = progressOf(session);
     const hasDraft = Boolean(session.drafts[session.current]);
     const status = hasDraft ? 'Unfinished answer saved' :
-      open ? handled + ' of ' + starters + ' starter questions reviewed' : 'Ready for review';
+      open ? handled + ' of ' + starters + ' questions answered' : 'Ready for review';
     identity.append(element('span', [
       departments[session.department], languages[session.language].english, status
     ].join(' · '), 'saved-detail'));
     const actions = element('div', '', 'saved-actions');
-    actions.append(button(open || hasDraft ? 'Resume' : 'Open register', () => openSession(session.id)));
+    actions.append(button(open || hasDraft ? 'Resume' : 'Open answers', () => openSession(session.id)));
     const deleteButton = button('Delete', () => promptDelete(session), 'quiet');
     deleteButton.setAttribute('aria-label', 'Delete interview for ' + session.respondent);
     actions.append(deleteButton);
@@ -299,7 +311,8 @@ function openSession(id) {
     return;
   }
   if (!progressOf(interview).pending && !interview.drafts[interview.current]) {
-    showRegister();
+    if (interview.mode === 'check') showCheck();
+    else showRegister();
     return;
   }
   const path = questionsFor(interview);
@@ -317,12 +330,36 @@ function promptDelete(session) {
 
 // ---- the interview loop: ask, listen, show, move on ----
 
+const noChoice = question => question.type === 'pick' ? [] : '';
+
+function choiceOf(question, answer) {
+  if (answer?.status === 'unsure') return 'unsure';
+  return answer?.status === 'answered' ? answer.choice || answer.value : noChoice(question);
+}
+
+// The buttons under a question: the same fixed values that speech is reduced to.
+function buildChoices(question) {
+  const language = interview.language;
+  const labels = answerLabels[language];
+  const list = question.type === 'yes-no' ? ['yes', 'no', 'unsure'].map((value, index) => [value, labels[index]])
+    : question.type === 'years' ? YEAR_CHOICES.map(value =>
+      [value, periodText(value === 'permanent' ? value : Number(value), language)])
+      : options[question.options].map(item => [item.id, item.label[language]]);
+  choices.replaceChildren(...list.map(([value, label]) => {
+    const control = button(label, () => changeChoice(value));
+    control.dataset.choice = value;
+    control.lang = language;
+    return control;
+  }));
+}
+
 async function showQuestion(question, { intro = false } = {}) {
   halt();
   current = question;
   pending = null;
   waiting = null;
   paused = false;
+  tapped = false;
   misses = silences = additions = 0;
   interview.mode = 'interview';
   interview.current = question.id;
@@ -332,11 +369,12 @@ async function showQuestion(question, { intro = false } = {}) {
   const labels = answerLabels[locale];
 
   byId('interview-dept').textContent = departments[interview.department] + ' · ' + interview.hospital;
-  byId('progress-text').textContent = handled + ' of ' + starters + ' starter questions reviewed';
+  byId('progress-text').textContent = handled + ' of ' + starters + ' questions answered';
   byId('progress').max = starters;
   byId('progress').value = handled;
   byId('question-tag').textContent = question.parent ? question.record + ' · Follow-up' : question.record;
-  byId('question-id').textContent = question.id;
+  byId('question-id').textContent = question.field;
+  questionText.dataset.id = question.id;
   questionText.textContent = question.prompts[locale];
   questionText.lang = locale;
   byId('question-english').textContent = locale === 'en' ? '' : question.prompts.en;
@@ -347,7 +385,6 @@ async function showQuestion(question, { intro = false } = {}) {
   byId('unknown-button').hidden = question.type === 'yes-no';
   byId('unknown-button').textContent = labels[2];
   byId('skip-button').textContent = labels[3];
-  byId('answer-label').textContent = question.type === 'yes-no' ? 'Add detail if needed' : 'Your answer';
   byId('command-help').textContent = voiceHelp[locale];
   byId('command-help').lang = locale;
   pauseButton.textContent = 'Pause';
@@ -355,20 +392,11 @@ async function showQuestion(question, { intro = false } = {}) {
 
   const draft = interview.drafts[question.id];
   const saved = interview.answers[question.id];
-  choice = draft?.choice ?? (saved?.status === 'unsure' ? 'unsure' : saved?.choice) ?? '';
+  choice = draft?.choice ?? choiceOf(question, saved);
   answerInput.value = draft?.text ?? saved?.text ?? '';
   answerInput.lang = locale;
   byId('answer-note').textContent = 'Leave out patient names, ID numbers and phone numbers.';
-  choices.replaceChildren();
-  choices.hidden = question.type !== 'yes-no';
-  if (!choices.hidden) {
-    for (const [index, value] of ['yes', 'no', 'unsure'].entries()) {
-      const control = button(labels[index], () => changeChoice(value));
-      control.dataset.choice = value;
-      control.lang = locale;
-      choices.append(control);
-    }
-  }
+  buildChoices(question);
   showChips(null);
   updateAnswerControls();
   persist();
@@ -394,7 +422,7 @@ async function ask({ intro = false } = {}) {
   halt();
   const mine = turn;
   setState('speaking');
-  const played = await say(intro ? ['intro', current.id] : [current.id]);
+  const played = await say(intro ? ['intro', current.line] : [current.line]);
   if (mine !== turn) return;
   if (!played) {
     voiceNote.textContent = 'This device could not speak ' + languages[interview.language].english +
@@ -465,16 +493,19 @@ async function micFailed(message, resume) {
 
 const skipped = () => ({ status: 'skipped', choice: '', text: '' });
 
-function answerFrom(status, chosen, text, flag = '') {
+function answerFrom(status, chosen, text, value) {
   return status === 'unsure' || chosen === 'unsure'
-    ? { status: 'unsure', choice: '', text, flag }
-    : { status, choice: chosen, text, flag };
+    ? { status: 'unsure', choice: '', text }
+    : { status, choice: chosen, value, text };
 }
+
+const retryKey = question => question.type === 'yes-no' ? 'pick'
+  : question.type === 'years' ? 'say-number' : 'say-' + question.options;
 
 // What was said (by voice, or typed into the box) in answer to the current question.
 function hear(text, fromBox = false) {
   halt();
-  // On an open question a bare "no" is never an answer. It is a correction, often one that arrived late.
+  // Except on a yes or no question, a bare "no" is a correction, often one that arrived late.
   if (current.type !== 'yes-no' && isBare(clean(stripDone(text)), 'reject')) return rejected();
   const result = interpret(current, text);
   if (fromBox && result.kind !== 'answer' && result.kind !== 'unsure') {
@@ -489,25 +520,23 @@ function hear(text, fromBox = false) {
     case 'back': return previous();
     case 'pause': return pause();
     case 'finish': return showRegister();
-    case 'editCommand':
-      return ++misses >= 3 ? commit(skipped()) : retry('edit');
     case 'notUnderstood':
-      if (++misses >= 2) {
-        return propose(answerFrom('unsure', '', result.text, 'Yes or no was not understood. Ask again.'));
-      }
-      return retry('pick');
+      // Ask the same question once more; after that record that it is not known, keeping the words.
+      if (++misses >= 2) return propose(answerFrom('unsure', '', result.text));
+      return retry(retryKey(current));
     case 'unsure':
       return propose(answerFrom('unsure', '', result.text));
     default:
-      return propose(answerFrom('answered', result.choice, result.text, result.flag));
+      return propose(answerFrom('answered', result.choice, result.text, result.value));
   }
 }
 
 // Show what was understood and give a short window to correct it. Silence means it is right.
 function propose(answer) {
   pending = answer;
+  tapped = false;
   movedOnAt = 0; // from now on a "no" is about this answer, not the one before
-  if (current.type === 'yes-no') choice = answer.status === 'unsure' ? 'unsure' : answer.choice;
+  choice = answer.status === 'unsure' ? 'unsure' : answer.choice || answer.value;
   answerInput.value = redactIdentifiers(answer.text);
   interview.drafts[current.id] = { text: answerInput.value, choice };
   persist();
@@ -590,26 +619,32 @@ function correct(text) {
     case 'skip': return commit(skipped());
     case 'finish': return showRegister();
   }
-  if (isEditCommand(said)) return redo();
+  // "no" is the only word that throws an answer away. On a yes or no question it is the new answer.
+  if (current.type !== 'yes-no' && isBare(said, 'reject')) return redo();
   if (++additions > 3) return commit(); // a noisy room must not hold the interview for ever
+  const joined = (pending.text + ' ' + said).trim();
   if (current.type === 'yes-no') {
-    const detail = ynDetail(said);
-    if (detail.value) {
-      return propose(answerFrom('answered', detail.value, said,
-        detail.conflict ? 'Both yes and no were said. The last one was taken.' : ''));
-    }
-    return propose({ ...pending, text: (pending.text + ' ' + said).trim() });
+    const { value } = ynDetail(said);
+    return propose(value ? answerFrom('answered', value, said) : { ...pending, text: joined });
   }
-  if (isBare(said, 'reject')) return redo();
-  // A pause splits one answer into pieces: join them.
-  return propose(answerFrom('answered', '', (pending.text + ' ' + said).trim(), pending.flag));
+  // More about the same question: a new number replaces the old one; items add up unless it began with "no".
+  let value;
+  if (current.type === 'years') value = yearsValue(said);
+  else {
+    const found = pickedValues(said, options[current.options]);
+    const keep = startsWithNo(said) ? [] : pending.value || [];
+    value = found.length ? options[current.options].map(item => item.id)
+      .filter(id => found.includes(id) || keep.includes(id)) : null;
+  }
+  propose(value === null ? { ...pending, text: joined } : answerFrom('answered', '', joined, value));
 }
 
 function redo() {
   halt();
   pending = null;
   waiting = null;
-  choice = '';
+  tapped = false;
+  choice = noChoice(current);
   answerInput.value = '';
   delete interview.drafts[current.id];
   persist();
@@ -618,16 +653,26 @@ function redo() {
   retry('again');
 }
 
+// The answer as the screen has it: a tapped value, or else the value found in the words in the box.
 function fromControls() {
   const text = answerInput.value.trim();
-  if (current.type === 'yes-no') return choice ? answerFrom('answered', choice, text) : null;
-  return text ? answerFrom('answered', '', text) : null;
+  if (choice === 'unsure') return answerFrom('unsure', '', text);
+  if (current.type === 'yes-no') {
+    const value = choice || ynDetail(text).value;
+    return value ? answerFrom('answered', value, text) : null;
+  }
+  if (current.type === 'years') {
+    const value = choice !== '' ? choice : yearsValue(text);
+    return value === null ? null : answerFrom('answered', '', text, value);
+  }
+  const value = choice.length ? choice : pickedValues(text, options[current.options]);
+  return value.length ? answerFrom('answered', '', text, value) : null;
 }
 
 function commit(answer) {
   answer ||= pending || fromControls();
   if (!answer) {
-    voiceNote.textContent = current.type === 'yes-no' ? 'Choose yes, no or not sure first.' : 'Give an answer first.';
+    voiceNote.textContent = 'Say or tap an answer first, or press Skip.';
     return;
   }
   halt();
@@ -638,11 +683,12 @@ function commit(answer) {
   const path = questionsFor(interview);
   const position = path.findIndex(question => question.id === fromId);
   let next = path[position + 1] || path.find(question => !interview.answers[question.id]);
-  if (editing) { // only ask a follow up that the correction has opened, then go back to the list
+  if (editing) { // only ask a follow up that the correction has opened, then go back where it came from
     const starter = current.parent || fromId;
     next = path.find(question => question.parent === starter && !interview.answers[question.id]);
   }
   if (next) showQuestion(next);
+  else if (editing === 'check') showCheck();
   else showRegister({ spoken: !editing });
 }
 
@@ -664,9 +710,11 @@ function pause() {
 
 function updateAnswerControls() {
   for (const control of choices.children) {
-    control.setAttribute('aria-pressed', String(control.dataset.choice === choice));
+    const value = control.dataset.choice;
+    const on = Array.isArray(choice) ? choice.includes(value) : String(choice) === value;
+    control.setAttribute('aria-pressed', String(on));
   }
-  byId('save-answer').disabled = current.type === 'yes-no' ? !choice : !answerInput.value.trim();
+  byId('save-answer').disabled = !fromControls();
 }
 
 function checkpoint() {
@@ -681,10 +729,17 @@ function checkpoint() {
 
 function changeChoice(value) {
   halt();
-  choice = value;
+  tapped = true;
+  if (current.type === 'pick') {
+    const list = Array.isArray(choice) ? choice : [];
+    choice = list.includes(value) ? list.filter(item => item !== value) : [...list, value];
+  } else {
+    choice = current.type === 'years' && value !== 'permanent' ? Number(value) : value;
+  }
   checkpoint();
   pending = fromControls();
   showChips(pending);
+  if (current.type === 'pick') return setState('review'); // several may be tapped, so Save closes it
   confirmAnswer();
 }
 
@@ -694,6 +749,7 @@ answerInput.addEventListener('input', () => {
   halt(); // the person is writing: stop the app's own microphone and voice
   if (pending && !waiting) waiting = { shown: redactIdentifiers(pending.text), answer: pending };
   pending = null;
+  if (!tapped) choice = noChoice(current); // the new words decide
   showChips(null);
   checkpoint();
   if (!autoAdvance.checked) return setState('review');
@@ -713,8 +769,8 @@ function closeTyped() {
     return correct(text.slice(earlier.shown.length));
   }
   answerInput.value = text;
-  // Detail typed after a Yes or No button is detail, not a new yes or no.
-  if (current.type === 'yes-no' && choice && !ynDetail(text).value && !commandIn(text)) {
+  // Words typed after tapping a value are detail, not a new value.
+  if (tapped && interpret(current, text).kind === 'notUnderstood') {
     pending = fromControls();
     showChips(pending);
     return confirmAnswer();
@@ -722,71 +778,140 @@ function closeTyped() {
   hear(text, true);
 }
 
-// ---- the register ----
+// ---- your answers: what was said, with no judgement yet ----
 
-function showRegister({ spoken = false } = {}) {
+function editAnswer(id, from) {
+  mouth.unlock();
+  editing = from;
+  showQuestion(questionsFor(interview).find(question => question.id === id));
+}
+
+function showMeta(list) {
+  list.replaceChildren(...[
+    ['Hospital', interview.hospital], ['Respondent', interview.respondent],
+    ['Department', departments[interview.department]], ['Language', languages[interview.language].english],
+    ['Date', new Date(interview.updatedAt).toLocaleDateString('en-IN')]
+  ].map(([label, value]) => {
+    const block = element('div');
+    block.append(element('dt', label), element('dd', value));
+    return block;
+  }));
+}
+
+function leaveInterview(mode) {
   halt();
   closeMic();
   current = undefined;
   pending = null;
   editing = false;
-  interview.mode = 'register';
-  const path = questionsFor(interview);
-  const unanswered = path.find(question => !interview.answers[question.id]);
+  interview.mode = mode;
   persist();
-  byId('register-title').textContent = draftTitle;
-  byId('register-scope').textContent = draftScope;
-  const metadata = byId('register-meta');
-  metadata.replaceChildren();
-  for (const [label, value] of [
-    ['Hospital', interview.hospital], ['Respondent', interview.respondent],
-    ['Department', departments[interview.department]], ['Language', languages[interview.language].english],
-    ['Date', new Date(interview.updatedAt).toLocaleDateString('en-IN')],
-    ['Interview status', unanswered ? 'In progress' : 'All questions covered']
-  ]) {
-    const block = element('div');
-    block.append(element('dt', label), element('dd', value));
-    metadata.append(block);
-  }
+}
 
-  const register = registerFor(interview);
-  const flags = register.flatMap(row => row.items).map(item => item.flag).filter(Boolean);
-  const toCheck = flags.filter(flag => flag.level === 'check').length;
-  byId('register-summary').textContent = flags.length
-    ? `${toCheck} to check and ${flags.length - toCheck} still missing. They are listed first.`
-    : 'Nothing was flagged. A person should still confirm the reported details.';
+function showRegister({ spoken = false } = {}) {
+  leaveInterview('register');
+  const path = questionsFor(interview);
+  const unanswered = path.filter(question => !interview.answers[question.id]);
+  showMeta(byId('register-meta'));
+  byId('register-summary').textContent = unanswered.length
+    ? unanswered.length + ' questions are not answered yet.'
+    : 'Every question has been covered.';
 
   const rows = byId('register-rows');
   rows.replaceChildren();
-  for (const row of register) {
+  for (const row of registerFor(interview)) {
     const card = element('article', '', 'record-card');
     card.append(element('h2', row.record));
     for (const item of row.items) {
-      const line = element('div', '', 'register-item' + (item.flag ? ' flag-' + item.flag.level : ''));
+      const line = element('div', '', 'register-item');
+      line.dataset.id = item.id;
       const title = element('div');
-      title.append(element('h3', item.topic), element('small', item.id + ' · ' + item.status));
+      title.append(element('h3', item.topic), element('small', item.status));
       const body = element('div');
-      body.append(element('p', item.response || item.status, item.status === 'Reported' ? 'reported' : 'gap'));
-      if (item.flag) body.append(element('p', item.flag.text, 'flag-text'));
-      const edit = button(item.status === 'Unanswered' ? 'Answer' : 'Edit', () => {
-        mouth.unlock();
-        editing = true;
-        showQuestion(questionsFor(interview).find(question => question.id === item.id));
-      }, 'quiet');
-      edit.setAttribute('aria-label', edit.textContent + ' ' + item.id + ' ' + item.topic);
+      body.append(element('p', item.response || item.status, item.response ? 'reported' : 'gap'));
+      if (item.words) body.append(element('p', '“' + item.words + '”', 'said'));
+      const edit = button(item.status === 'Unanswered' ? 'Answer' : 'Edit', () => editAnswer(item.id, 'register'), 'quiet');
+      edit.setAttribute('aria-label', edit.textContent + ' ' + row.record + ' ' + item.topic);
       line.append(title, body, edit);
       card.append(line);
     }
     rows.append(card);
   }
-  byId('continue-button').hidden = !unanswered;
+  byId('continue-button').hidden = !unanswered.length;
   byId('continue-button').onclick = () => {
     mouth.unlock();
-    showQuestion(path.find(question => question.id === interview.current && !interview.answers[question.id]) ||
-      unanswered);
+    showQuestion(unanswered.find(question => question.id === interview.current) || unanswered[0]);
   };
   moveTo(registerView, byId('register-title'));
   if (spoken) say(['done']);
+}
+
+// ---- the final check: only after the person says they are done ----
+
+function mismatchCard(item) {
+  const card = element('article', '', 'mismatch' + (item.confirmed ? ' confirmed' : ''));
+  card.append(element('h3', item.record), element('p', item.ask, 'mismatch-ask'));
+  for (const side of item.answers) {
+    const line = element('div', '', 'mismatch-side');
+    const text = element('p', side.field + ': ');
+    text.append(element('strong', side.value));
+    const change = button('Change', () => editAnswer(side.id, 'check'), 'quiet');
+    change.setAttribute('aria-label', 'Change ' + side.field + ' for ' + item.record);
+    line.append(text, change);
+    card.append(line);
+  }
+  if (item.confirmed) card.append(element('p', 'You confirmed both are right.', 'mismatch-done'));
+  else {
+    card.append(button('Both are right', () => {
+      interview.confirmed = { ...interview.confirmed, [item.key]: item.signature };
+      persist();
+      showCheck();
+    }));
+  }
+  return card;
+}
+
+function showRecordTable(table) {
+  const rows = recordTable(interview);
+  const head = element('tr');
+  head.append(element('th', 'Record'), ...rows.map(row => element('th', row.record)));
+  table.replaceChildren(head, ...TABLE_COLUMNS.map(([key, title]) => {
+    const line = element('tr');
+    line.append(element('th', title), ...rows.map(row => element('td', row.cells[key])));
+    return line;
+  }));
+}
+
+function showCheck() {
+  leaveInterview('check');
+  const { mismatches, todos, unknowns } = checkInterview(interview);
+  const open = mismatches.filter(item => !item.confirmed).length;
+  byId('check-scope').textContent = draftScope;
+  showMeta(byId('check-meta'));
+  byId('check-summary').textContent = `${open} to settle, ${todos.length} to look at, ${unknowns.length} still unknown. ` +
+    'This is a first check, not a complete one.';
+
+  byId('check-mismatches').replaceChildren(...(mismatches.length ? mismatches.map(mismatchCard)
+    : [element('p', 'No two answers disagree.', 'check-empty')]));
+  byId('check-todos').replaceChildren(...(todos.length ? todos.map(item => {
+    const line = element('li', '', item.id === 'h1-years' ? 'law' : '');
+    line.append(element('strong', item.record + ': '), item.text);
+    return line;
+  }) : [element('li', 'Nothing from your answers.')]));
+  byId('check-unknown-box').hidden = !unknowns.length;
+  byId('check-unknowns').replaceChildren(...unknowns.map(item => {
+    const line = element('li', item.record + ' · ' + item.field + ' (' + item.why.toLowerCase() + ') ');
+    line.append(button('Answer', () => editAnswer(item.id, 'check'), 'quiet'));
+    return line;
+  }));
+
+  const words = byId('map-words');
+  words.textContent = 'Tap a line to see the words behind it.';
+  byId('check-map-box').hidden = !drawMap(byId('check-map'), mapFrom(interview), (link, record, place) => {
+    words.textContent = record + ' → ' + place + ': ' + (link.words ? '“' + link.words + '”' : 'chosen by tapping');
+  });
+  showRecordTable(byId('check-table'));
+  if (checkView.hidden) moveTo(checkView, byId('check-title'));
 }
 
 function downloadRegister() {
@@ -828,6 +953,8 @@ for (const [id, name] of Object.entries(departments)) {
   byId('department').append(new Option(name, id));
 }
 byId('department').value = 'pharmacy';
+byId('register-title').textContent = 'Your answers';
+byId('check-eyebrow').textContent = draftTitle;
 
 setupForm.addEventListener('submit', async event => {
   event.preventDefault();
@@ -876,7 +1003,7 @@ deleteDialog.addEventListener('close', () => {
 
 answerForm.addEventListener('submit', event => {
   event.preventDefault();
-  commit(); // the waiting answer keeps its warning; otherwise whatever is in the box
+  commit(); // the waiting answer, or else whatever the screen has
 });
 
 pauseButton.addEventListener('click', () => paused ? showQuestion(current) : pause());
@@ -893,7 +1020,10 @@ byId('previous-button').addEventListener('click', previous);
 byId('home-button').addEventListener('click', showHome);
 byId('all-button').addEventListener('click', showHome);
 byId('register-home').addEventListener('click', showHome);
+byId('check-home').addEventListener('click', showHome);
 byId('review-button').addEventListener('click', () => showRegister());
+byId('check-button').addEventListener('click', showCheck);
+byId('check-back').addEventListener('click', () => showRegister());
 byId('export-button').addEventListener('click', downloadRegister);
 // An embedded preview, such as an editor's built in browser, ignores print() without a word.
 byId('print-button').addEventListener('click', () => {
