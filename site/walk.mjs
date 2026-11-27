@@ -19,24 +19,24 @@ export const walkPack = [
   ), { answered: [
     { id: 'H1a', field: 'Retention start', type: 'text', prompts: localized(
       'When does that period start for the H1 register?',
-      'H1 register માટે એ સમય ક્યારથી ગણો છો?',
-      'H1 register के लिए यह समय कब से गिनते हैं?',
-      'H1 register साठी हा काळ कधीपासून मोजता?',
+      'H1 register રાખવાનાં વર્ષો ક્યારથી ગણો છો?',
+      'H1 register रखने के ये साल कब से गिनते हैं?',
+      'H1 register ठेवायची ही वर्षं कधीपासून मोजता?',
       'H1 register‌ಗೆ ಆ ಅವಧಿಯನ್ನು ಯಾವಾಗಿನಿಂದ ಎಣಿಸುತ್ತೀರಿ?'
     ) }
   ] }),
   question('H2', 'pharmacy', 'Schedule H1 register', 'Storage and access', 'text', localized(
     'Where is the H1 register kept, and who can open it?',
-    'H1 register ક્યાં રાખો છો અને કોણ જોઈ શકે?',
-    'H1 register कहाँ रखते हैं और कौन देख सकता है?',
-    'H1 register कुठे ठेवता आणि तो कोण पाहू शकतं?',
+    'H1 register ક્યાં રાખો છો અને એ ખોલવાની પરવાનગી કોને છે?',
+    'H1 register कहाँ रखते हैं और इसे कौन खोल सकता है?',
+    'H1 register कुठे ठेवता आणि ते उघडायची परवानगी कोणाला आहे?',
     'H1 register ಎಲ್ಲಿಡುತ್ತೀರಿ ಮತ್ತು ಯಾರು ನೋಡಬಹುದು?'
   )),
   question('H3', 'pharmacy', 'Prescriptions', 'Copies and locations', 'text', localized(
     'After dispensing, where do the paper and digital copies of the prescription go?',
-    'દવા આપ્યા પછી prescriptionની કાગળની અને digital copy ક્યાં જાય છે?',
-    'दवा देने के बाद prescription की काग़ज़ वाली और digital copy कहाँ जाती है?',
-    'औषध दिल्यावर prescription ची कागदी आणि digital copy कुठे जाते?',
+    'દવા આપ્યા પછી prescriptionની કાગળની કોપી ક્યાં જાય છે? અને digital copy ક્યાં જાય છે?',
+    'दवा देने के बाद prescription की काग़ज़ वाली कॉपी कहाँ जाती है? और digital copy कहाँ जाती है?',
+    'औषध दिल्यावर prescription ची कागदी प्रत कुठे जाते? आणि digital copy कुठे जाते?',
     'ಔಷಧ ಕೊಟ್ಟ ಮೇಲೆ prescription‌ನ ಕಾಗದದ ಮತ್ತು digital copy ಎಲ್ಲಿಗೆ ಹೋಗುತ್ತವೆ?'
   )),
   question('H4', 'pharmacy', 'Prescriptions', 'WhatsApp use', 'yes-no', localized(
@@ -54,9 +54,9 @@ export const walkPack = [
   ))),
   question('H5', 'lab', 'Lab reports', 'Storage and access', 'text', localized(
     'Where are lab reports saved, and who can open them?',
-    'Lab report ક્યાં save કરો છો અને કોણ જોઈ શકે?',
-    'Lab report कहाँ save करते हैं और कौन देख सकता है?',
-    'Lab report कुठे save करता आणि तो कोण पाहू शकतं?',
+    'lab report ક્યાં save કરો છો અને એ કોણ ખોલી શકે છે?',
+    'lab report कहाँ save करते हैं और उसे कौन खोल सकता है?',
+    'lab report कुठे save करता आणि तो कोणाला उघडता येतो?',
     'Lab report ಎಲ್ಲಿ save ಮಾಡುತ್ತೀರಿ ಮತ್ತು ಯಾರು ನೋಡಬಹುದು?'
   )),
   question('H6', 'lab', 'Lab reports', 'Report delivery and copies', 'text', localized(
@@ -97,7 +97,7 @@ export const walkPack = [
     'Do any patient files or backups stay outside the hospital or with a vendor?',
     'Patient file કે backup હોસ્પિટલની બહાર કે કોઈ vendor પાસે રહે છે?',
     'क्या कोई patient file या backup अस्पताल के बाहर या किसी vendor के पास रहता है?',
-    'काही patient file किंवा backup हॉस्पिटलच्या बाहेर किंवा vendor कडे असतो का?',
+    'पेशंटच्या काही फाईल्स किंवा त्यांचे backup हॉस्पिटलबाहेर किंवा एखाद्या vendor कडे ठेवता का?',
     'ಯಾವುದಾದರೂ patient file ಅಥವಾ backup ಆಸ್ಪತ್ರೆಯ ಹೊರಗೆ ಅಥವಾ vendor ಬಳಿ ಇರುತ್ತದೆಯೇ?'
   ), afterYes('H10a', 'Vendor, location and retrieval', localized(
     'Where are they kept, who keeps them, and who can get them back?',
@@ -117,13 +117,13 @@ export const walkPack = [
     'Do you share patient documents with a TPA or insurer?',
     'દર્દીનાં documents TPA કે insurance companyને આપો છો?',
     'क्या मरीज़ के documents TPA या insurance company को भेजते हैं?',
-    'रुग्णाची documents TPA किंवा insurance कंपनीला पाठवता का?',
+    'पेशंटची कागदपत्रं TPA किंवा इन्शुरन्स कंपनीला पाठवता का?',
     'ರೋಗಿಯ documents ಅನ್ನು TPA ಅಥವಾ insurance ಕಂಪನಿಗೆ ಕಳುಹಿಸುತ್ತೀರಾ?'
   ), afterYes('H12a', 'Claim recipient, documents and channel', localized(
     'Which documents go to whom, and how do you send them?',
     'કયા documents કોને અને કેવી રીતે મોકલો છો?',
     'कौन-से documents किसे और कैसे भेजते हैं?',
-    'कोणती documents कोणाला आणि कशी पाठवता?',
+    'कोणती कागदपत्रं कोणाला पाठवता? ती कशी पाठवता?',
     'ಯಾವ documents ಅನ್ನು ಯಾರಿಗೆ ಮತ್ತು ಹೇಗೆ ಕಳುಹಿಸುತ್ತೀರಿ?'
   ))),
   question('H13', 'billing', 'Insurance / TPA claim records', 'Copies, access and retention', 'text', localized(
@@ -142,7 +142,7 @@ export const walkPack = [
   )),
   question('H15', 'opd', 'OPD registration and nursing notes', 'Access and handover', 'text', localized(
     'At shift change, how do you pass patient notes to the next team?',
-    'Shift બદલાય ત્યારે patient notes બીજી teamને કેવી રીતે આપો છો?',
+    'શિફ્ટ બદલાય ત્યારે દર્દીની નોંધો આવતી શિફ્ટના સ્ટાફને કેવી રીતે આપો છો?',
     'Shift बदलने पर patient notes अगली team को कैसे देते हैं?',
     'Shift बदलताना patient notes पुढच्या team ला कसे देता?',
     'Shift ಬದಲಾದಾಗ patient notes ಅನ್ನು ಮುಂದಿನ team‌ಗೆ ಹೇಗೆ ಕೊಡುತ್ತೀರಿ?'
@@ -156,7 +156,7 @@ export const walkPack = [
   ), afterYes('H16a', 'ABHA purpose, link and access', localized(
     'What do you link it to, and who can see the linked record?',
     'એને શેની સાથે link કરો છો અને એ record કોણ જોઈ શકે?',
-    'उसे किससे link करते हैं और जुड़ा record कौन देख सकता है?',
+    'ABHA नंबर को किससे link करते हैं? फिर उस record को कौन देख सकता है?',
     'तो कशाशी link करता आणि जोडलेला record कोण पाहू शकतं?',
     'ಅದನ್ನು ಯಾವುದಕ್ಕೆ link ಮಾಡುತ್ತೀರಿ ಮತ್ತು ಆ record ಯಾರು ನೋಡಬಹುದು?'
   )))

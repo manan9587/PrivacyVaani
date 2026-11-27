@@ -3,6 +3,7 @@
 // A record is one kind of paper or file a department handles; each record gets the same questions.
 // "Walk through" (walk.mjs): open questions, answered in the person's own words.
 import { walkPack } from './walk.mjs';
+import { addedForms, reviewedDetails } from './words.mjs';
 
 // `reviewed` turns true only after a person who reads the language has checked the wording.
 export const languages = {
@@ -47,25 +48,25 @@ export const records = [
 ];
 
 // The fixed values a spoken answer is reduced to. `forms` are words staff use, in any of the five languages.
-const option = (id, label, forms) => ({ id, label, forms });
+const option = (id, label, forms) => ({ id, label, forms: [...new Set([...forms, ...(addedForms[id] || [])])] });
 
 export const options = {
   details: [
-    option('contact', localized('Name or contact', 'નામ કે સંપર્ક', 'नाम या संपर्क', 'नाव किंवा संपर्क', 'ಹೆಸರು ಅಥವಾ ಸಂಪರ್ಕ'),
+    option('contact', localized('Name or contact', 'નામ કે સંપર્કની વિગતો', 'नाम या संपर्क की जानकारी', 'नाव किंवा संपर्काची माहिती', 'ಹೆಸರು ಅಥವಾ ಸಂಪರ್ಕ'),
       ['name', 'names', 'address', 'phone number', 'mobile number', 'contact', 'age', 'gender',
         'નામ', 'સરનામું', 'સરનામા', 'ફોન નંબર', 'મોબાઇલ નંબર', 'ઉંમર',
         'नाम', 'पता', 'फोन नंबर', 'फ़ोन नंबर', 'मोबाइल नंबर', 'उम्र', 'नाव', 'पत्ता', 'वय',
         'ಹೆಸರು', 'ವಿಳಾಸ', 'ಫೋನ್ ನಂಬರ್', 'ವಯಸ್ಸು']),
-    option('medical', localized('Medical details', 'સારવારની વિગતો', 'इलाज की जानकारी', 'उपचाराची माहिती', 'ವೈದ್ಯಕೀಯ ವಿವರ'),
-      ['medicine', 'medicines', 'medical', 'drug', 'drugs', 'dose', 'diagnosis', 'disease', 'illness', 'report', 'reports',
+    option('medical', localized('Medical details', 'બીમારી અને સારવારની વિગતો', 'बीमारी और इलाज की जानकारी', 'आजार आणि उपचारांची माहिती', 'ವೈದ್ಯಕೀಯ ವಿವರ'),
+      ['medicine name', 'drug name', 'name of the medicine', 'medicine', 'medicines', 'medical', 'drug', 'drugs', 'dose', 'diagnosis', 'disease', 'illness', 'report', 'reports',
         'test', 'tests', 'result', 'results', 'treatment', 'history',
         'દવા', 'રોગ', 'બીમારી', 'રિપોર્ટ', 'ટેસ્ટ', 'સારવાર', 'નિદાન',
         'दवा', 'दवाई', 'बीमारी', 'रोग', 'रिपोर्ट', 'जांच', 'जाँच', 'इलाज', 'औषध', 'आजार', 'निदान', 'तपासणी', 'उपचार',
         'ಔಷಧ', 'ರೋಗ', 'ವರದಿ', 'ಪರೀಕ್ಷೆ', 'ಚಿಕಿತ್ಸೆ']),
-    option('idnumber', localized('ID number', 'ID નંબર', 'ID नंबर', 'ID क्रमांक', 'ID ಸಂಖ್ಯೆ'),
+    option('idnumber', localized('ID number', 'ID નંબર', 'ID नंबर', 'ID नंबर', 'ID ಸಂಖ್ಯೆ'),
       ['aadhaar', 'aadhar', 'abha', 'id', 'id number', 'uhid', 'mrd number', 'registration number', 'pan card',
         'આધાર', 'આભા', 'આઈડી', 'आधार', 'आभा', 'आईडी', 'ಆಧಾರ್', 'ಆಭಾ']),
-    option('payment', localized('Payment', 'પેમેન્ટ', 'भुगतान', 'पेमेंट', 'ಪಾವತಿ'),
+    option('payment', localized('Payment', 'પેમેન્ટ', 'पेमेंट', 'पेमेंट', 'ಪಾವತಿ'),
       ['payment', 'payments', 'bill', 'amount', 'money', 'fee', 'fees', 'charges', 'bank', 'upi', 'card', 'insurance',
         'પૈસા', 'બિલ', 'પેમેન્ટ', 'ફી', 'पैसा', 'पैसे', 'भुगतान', 'बिल', 'फीस', 'पेमेंट', 'ಹಣ', 'ಬಿಲ್', 'ಪಾವತಿ'])
   ],
@@ -78,14 +79,14 @@ export const options = {
     option('room', localized('Record room', 'રેકોર્ડ રૂમ', 'रिकॉर्ड रूम', 'रेकॉर्ड रूम', 'ರೆಕಾರ್ಡ್ ರೂಮ್'),
       ['record room', 'records room', 'store room', 'storeroom', 'mrd',
         'રેકોર્ડ રૂમ', 'સ્ટોર રૂમ', 'रिकॉर्ड रूम', 'स्टोर रूम', 'रेकॉर्ड रूम', 'ರೆಕಾರ್ಡ್ ರೂಮ್']),
-    option('computer', localized('Computer', 'કમ્પ્યુટર', 'कंप्यूटर', 'संगणक', 'ಕಂಪ್ಯೂಟರ್'),
+    option('computer', localized('Computer', 'કમ્પ્યુટર', 'कंप्यूटर', 'कॉम्प्युटर', 'ಕಂಪ್ಯೂಟರ್'),
       ['computer', 'pc', 'laptop', 'software', 'system', 'server', 'backup', 'pendrive', 'pen drive', 'hard disk',
         'કમ્પ્યુટર', 'કમ્પ્યૂટર', 'સિસ્ટમ', 'સર્વર', 'कंप्यूटर', 'कम्प्यूटर', 'सिस्टम', 'सर्वर', 'संगणक',
         'ಕಂಪ್ಯೂಟರ್', 'ಸರ್ವರ್']),
     option('phone', localized('Phone', 'ફોન', 'फ़ोन', 'फोन', 'ಫೋನ್'),
       ['phone', 'phones', 'mobile', 'whatsapp', 'ફોન', 'મોબાઇલ', 'મોબાઈલ', 'વોટ્સએપ',
         'फ़ोन', 'फोन', 'मोबाइल', 'व्हाट्सएप', 'व्हाट्सऐप', 'व्हॉट्सॲप', 'ಫೋನ್', 'ಮೊಬೈಲ್', 'ವಾಟ್ಸಾಪ್']),
-    option('outside', localized('Cloud or outside', 'Cloud કે બહાર', 'Cloud या बाहर', 'Cloud किंवा बाहेर', 'Cloud ಅಥವಾ ಹೊರಗೆ'),
+    option('outside', localized('Cloud or outside', 'Cloud કે હોસ્પિટલની બહાર', 'Cloud या अस्पताल के बाहर', 'Cloud किंवा हॉस्पिटलबाहेर', 'Cloud ಅಥವಾ ಹೊರಗೆ'),
       ['cloud', 'vendor', 'godown', 'warehouse', 'outside', 'google drive',
         'ક્લાઉડ', 'વેન્ડર', 'ગોડાઉન', 'બહાર', 'क्लाउड', 'वेंडर', 'गोदाम', 'बाहर', 'बाहेर', 'व्हेंडर',
         'ಕ್ಲೌಡ್', 'ವೆಂಡರ್', 'ಹೊರಗೆ'])
@@ -98,13 +99,13 @@ export const unitLabels = {
   permanent: localized('Permanently', 'કાયમ', 'हमेशा', 'कायम', 'ಶಾಶ್ವತವಾಗಿ')
 };
 
-const detailsPrompt = name => localized(
+const detailsPrompt = (name, id) => ({ ...localized(
   `What patient details are in the ${name.en}?`,
   `${name.gu}માં દર્દીની કઈ વિગતો હોય છે?`,
   `${name.hi} में मरीज़ की कौन-सी जानकारी होती है?`,
   `${name.mr} मध्ये रुग्णाची कोणती माहिती असते?`,
   `${name.kn}‌ನಲ್ಲಿ ರೋಗಿಯ ಯಾವ ಮಾಹಿತಿ ಇರುತ್ತದೆ?`
-);
+), ...reviewedDetails[id] }); // reviewed wording wins over the shared pattern
 
 // Asked for every record, in this order. The first one names the record; the rest say "this".
 const template = [
@@ -117,15 +118,15 @@ const template = [
     'ಇದನ್ನು ಎಲ್ಲಿಡುತ್ತೀರಿ? ಎಲ್ಲ ಜಾಗಗಳನ್ನು ಹೇಳಿ.') },
   { key: 'locked', field: 'Locked or password', type: 'yes-no', prompts: localized(
     'Is this kept locked or behind a password?',
-    'શું આ તાળામાં કે password પાછળ રહે છે?',
-    'क्या यह ताले में या password के पीछे रहता है?',
-    'हे कुलुपात किंवा password मागे राहतं का?',
+    'આને તાળું મારીને રાખો છો કે પછી એને ખોલવા password જોઈએ છે?',
+    'क्या इसे ताला लगाकर रखते हैं या इसे खोलने के लिए password लगता है?',
+    'हे कुलूप लावून ठेवता का, किंवा उघडायला password लागतो का?',
     'ಇದು ಬೀಗ ಅಥವಾ password ಹಿಂದೆ ಇರುತ್ತದೆಯೇ?') },
   { key: 'named', field: 'Named people only', type: 'yes-no', prompts: localized(
     'Can only named people open this?',
-    'શું ફક્ત નક્કી કરેલા લોકો જ આ ખોલી શકે?',
-    'क्या इसे सिर्फ़ तय लोग ही खोल सकते हैं?',
-    'हे फक्त ठरलेली माणसंच उघडू शकतात का?',
+    'આ ખોલવાની પરવાનગી અમુક લોકોને જ છે?',
+    'क्या इसे खोलने की इजाज़त सिर्फ़ कुछ तय लोगों को है?',
+    'हे उघडायची परवानगी फक्त ठरावीक लोकांनाच आहे का?',
     'ಇದನ್ನು ನಿಗದಿತ ಜನರು ಮಾತ್ರ ತೆರೆಯಬಹುದೇ?') },
   { key: 'whatsapp', field: 'On WhatsApp', type: 'yes-no', prompts: localized(
     'Does any of this go on WhatsApp?',
@@ -153,9 +154,9 @@ const template = [
     'ಇದನ್ನು ಎಷ್ಟು ವರ್ಷ ಇಡುತ್ತೀರಿ?') },
   { key: 'destroyed', field: 'Destroyed afterwards', type: 'yes-no', prompts: localized(
     'After that, is it destroyed or deleted?',
-    'એ પછી આનો નાશ કરો છો કે delete કરો છો?',
-    'उसके बाद इसे नष्ट या delete करते हैं?',
-    'त्यानंतर हे नष्ट किंवा delete करता का?',
+    'એ પછી કાગળની કોપીનો નાશ કરો છો કે digital copy delete કરો છો?',
+    'उसके बाद काग़ज़ वाली कॉपी नष्ट कर देते हैं या digital copy delete कर देते हैं?',
+    'त्यानंतर कागदी प्रत नष्ट करता का, किंवा digital copy delete करता का?',
     'ಅದರ ನಂತರ ಇದನ್ನು ನಾಶ ಅಥವಾ delete ಮಾಡುತ್ತೀರಾ?') }
 ];
 
@@ -172,7 +173,7 @@ function build(item, owner) {
     field: item.field,
     type: item.type,
     options: item.options,
-    prompts: first ? detailsPrompt(owner.spoken) : item.prompts,
+    prompts: first ? detailsPrompt(owner.spoken, owner.id) : item.prompts,
     followups: item.followup ? { yes: [build(item.followup, owner)] } : {}
   };
 }
@@ -198,7 +199,7 @@ export const answerLabels = localized(
 
 export const voiceHelp = localized(
   'Speak, then stop. If it heard wrong, say “no”. You can also say “skip”, “repeat”, “back” or “pause”.',
-  'બોલો અને અટકો. ખોટું સંભળાયું હોય તો “ના” કહો. “આગળ”, “ફરી”, “પાછળ” કે “થોભો” પણ કહી શકો.',
+  'જવાબ બોલીને થોડી વાર રોકાઓ. ઍપે ખોટું સાંભળ્યું હોય તો “ના” કહો. “આગળ”, “ફરી”, “પાછળ” કે “થોભો” પણ કહી શકો.',
   'बोलिए और रुकिए। गलत सुना हो तो “नहीं” कहें। “आगे”, “दोबारा”, “पीछे” या “रुको” भी कह सकते हैं।',
   'बोला आणि थांबा. चुकीचं ऐकलं असेल तर “नाही” म्हणा. “पुढे”, “पुन्हा”, “मागे” किंवा “थांबा” असंही म्हणू शकता.',
   'ಮಾತನಾಡಿ ನಿಲ್ಲಿಸಿ. ತಪ್ಪಾಗಿ ಕೇಳಿಸಿದರೆ “ಇಲ್ಲ” ಎಂದು ಹೇಳಿ. “ಮುಂದೆ”, “ಮತ್ತೆ”, “ಹಿಂದೆ” ಅಥವಾ “ನಿಲ್ಲಿ” ಎಂದೂ ಹೇಳಬಹುದು.'
@@ -208,27 +209,27 @@ export const voiceHelp = localized(
 export const retryPrompts = {
   pick: localized(
     'Say yes, no, or not sure.',
-    'હા, ના, કે ખબર નથી કહો.',
-    'हाँ, नहीं, या पता नहीं कहें।',
+    '“હા”, “ના” કે “ખબર નથી” એમ કહો.',
+    'हाँ, नहीं या पता नहीं बोलिए।',
     'हो, नाही, किंवा माहीत नाही म्हणा.',
     'ಹೌದು, ಇಲ್ಲ, ಅಥವಾ ಗೊತ್ತಿಲ್ಲ ಎಂದು ಹೇಳಿ.'),
   'say-number': localized(
     'Just the number of years, please.',
     'ફક્ત કેટલાં વરસ, એ કહો.',
-    'बस कितने साल, यह बताइए।',
-    'फक्त किती वर्षं, ते सांगा.',
+    'बस कितने साल रखते हैं, इतना बताइए।',
+    'किती वर्षं ठेवता, एवढंच सांगा.',
     'ಎಷ್ಟು ವರ್ಷ ಅಷ್ಟೇ ಹೇಳಿ.'),
   'say-places': localized(
     'Please name the places: file, record room, computer, phone, or outside.',
-    'જગ્યા કહો: ફાઇલ, રેકોર્ડ રૂમ, કમ્પ્યુટર, ફોન, કે બહાર.',
-    'जगह बताइए: फ़ाइल, रिकॉर्ड रूम, कंप्यूटर, फ़ोन, या बाहर।',
-    'जागा सांगा: फाईल, रेकॉर्ड रूम, संगणक, फोन, किंवा बाहेर.',
+    'જ્યાં જ્યાં રાખો છો એ બધી જગ્યા કહો. ફાઇલમાં, રેકોર્ડ રૂમમાં, કમ્પ્યુટર પર, ફોનમાં કે હોસ્પિટલની બહાર?',
+    'जहाँ-जहाँ रखते हैं, वो जगहें बताइए। फ़ाइल में, रिकॉर्ड रूम में, कंप्यूटर पर, फ़ोन पर या अस्पताल के बाहर?',
+    'जिथे जिथे ठेवता त्या सगळ्या जागा सांगा. फाईलमध्ये, रेकॉर्ड रूममध्ये, कॉम्प्युटरवर, फोनवर की हॉस्पिटलबाहेर?',
     'ಜಾಗ ಹೇಳಿ: ಫೈಲ್, ರೆಕಾರ್ಡ್ ರೂಮ್, ಕಂಪ್ಯೂಟರ್, ಫೋನ್, ಅಥವಾ ಹೊರಗೆ.'),
   'say-details': localized(
     'Please name them: name, medical details, ID number, or payment.',
-    'કહો: નામ, સારવારની વિગત, ID નંબર, કે પેમેન્ટ.',
-    'बताइए: नाम, इलाज की जानकारी, ID नंबर, या भुगतान।',
-    'सांगा: नाव, उपचाराची माहिती, ID क्रमांक, किंवा पेमेंट.',
+    'આમાં શું નોંધેલું હોય છે? નામ, બીમારી કે સારવારની વિગતો, ID નંબર કે પેમેન્ટની વિગતો?',
+    'इनमें से क्या दर्ज होता है? नाम, इलाज की जानकारी, ID नंबर या पेमेंट की जानकारी?',
+    'यात काय नोंदलेलं असतं? नाव, आजार किंवा उपचारांची माहिती, ID नंबर की पेमेंटची माहिती?',
     'ಹೇಳಿ: ಹೆಸರು, ವೈದ್ಯಕೀಯ ವಿವರ, ID ಸಂಖ್ಯೆ, ಅಥವಾ ಪಾವತಿ.')
 };
 
@@ -242,9 +243,9 @@ const againPrompt = localized(
 
 const pausedPrompt = localized(
   'Paused. Press Resume to continue.',
-  'અટક્યા છીએ. આગળ વધવા Resume બટન દબાવો.',
-  'रुके हैं। आगे बढ़ने के लिए Resume बटन दबाइए।',
-  'थांबलो आहोत. पुढे जाण्यासाठी Resume बटन दाबा.',
+  'ઇન્ટરવ્યૂ હમણાં રોકેલો છે. ફરી શરૂ કરવા Resume દબાવો.',
+  'अभी इंटरव्यू रुका हुआ है। आगे बढ़ने के लिए Resume दबाइए।',
+  'मुलाखत थांबवली आहे. पुढे सुरू करण्यासाठी Resume दाबा.',
   'ನಿಲ್ಲಿಸಲಾಗಿದೆ. ಮುಂದುವರಿಸಲು Resume ಗುಂಡಿ ಒತ್ತಿ.'
 );
 
@@ -252,7 +253,7 @@ const donePrompt = localized(
   'That is all. Look through your answers, then press Check my answers.',
   'પૂરું થયું. તમારા જવાબ જોઈ લો, પછી Check my answers દબાવો.',
   'पूरा हो गया। अपने जवाब देख लीजिए, फिर Check my answers दबाइए।',
-  'पूर्ण झालं. तुमची उत्तरं पाहा, मग Check my answers दाबा.',
+  'एवढंच. तुमची उत्तरं एकदा पाहून घ्या, मग Check my answers दाबा.',
   'ಮುಗಿಯಿತು. ನಿಮ್ಮ ಉತ್ತರಗಳನ್ನು ನೋಡಿ, ನಂತರ Check my answers ಒತ್ತಿ.'
 );
 

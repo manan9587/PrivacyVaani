@@ -2,6 +2,7 @@
 // Five languages are handled together because hospital staff mix English work words into their own speech.
 // People may talk as long as they like: only the value is picked out, and the words are kept beside it.
 import { options } from './pack.mjs';
+import { addedWords } from './words.mjs';
 
 export const clean = text => String(text ?? '').trim().replace(/[.।!?,\s]+$/, '').trim();
 
@@ -28,6 +29,15 @@ export const WORDS = {
   finish: ['finish', 'સમાપ્ત', 'समाप्त', 'ಮುಗಿಸಿ', 'ಮುಗಿಯಿತು'],
   filler: ['um', 'umm', 'uh', 'ah', 'hmm', 'hm', 'અં', 'હં', 'हम्म', 'अं']
 };
+// "both" answers questions that offer two ways, such as destroyed or deleted.
+const BOTH = ['both', 'दोनों', 'બંને', 'दोन्ही'];
+WORDS.yes.push(...BOTH);
+// Words and phrases from the language review. A polite "no" also means "that is wrong".
+for (const [kind, list] of Object.entries(addedWords)) WORDS[kind] = [...new Set([...WORDS[kind], ...list])];
+WORDS.reject = [...new Set([...WORDS.reject, ...addedWords.no])];
+// Their yes and no phrases are matched whole: "जी नहीं" is a no, "हो ना" is a yes.
+const PHRASES = [...addedWords.yes.map(phrase => [phrase, 'yes']), ...addedWords.no.map(phrase => [phrase, 'no'])]
+  .sort((a, b) => b[0].length - a[0].length);
 
 const NOT_SURE = new RegExp([
   '(ખબર|ખ્યાલ|જાણ) *(નથી|નહીં|નહિ)', 'નથી *(ખબર|ખ્યાલ|જાણ)', 'પૂછવું પડ', 'પૂછીને', 'ચોક્કસ નથી', 'કદાચ',
@@ -39,7 +49,7 @@ const YES_TAIL = /(છીએ|છે|છું|हैं|है|हूँ|हू�
 const NO_SUFFIX = /(ದಿಲ್ಲ|ತ್ತಿಲ್ಲ)(?=[\s,.;:।!?]|$)/g; // Kannada joins "not" to the verb
 // Words that answer the question when they come first.
 const OPENS_YES = ['yes', 'yeah', 'yep', 'ha', 'haa', 'haan', 'han', 'ji', 'sometimes', 'always',
-  'હા', 'હાં', 'જી', 'हाँ', 'हां', 'हा', 'जी', 'होय', 'हो', 'ಹೌದು', 'ಹೂಂ'];
+  'હા', 'હાં', 'જી', 'हाँ', 'हां', 'हा', 'जी', 'होय', 'हो', 'ಹೌದು', 'ಹೂಂ', ...BOTH];
 const OPENS_NO = ['no', 'nope', 'never', 'na', 'naa', 'nahi', 'nahin', 'ના', 'નહીં', 'નહિ', 'नहीं', 'नही', 'नाही', 'ना',
   'ಇಲ್ಲ', 'ಬೇಡ'];
 const CORRECTING = /\b(sorry|i mean|actually|wait)\b/i;
@@ -60,13 +70,22 @@ const lastNo = text => {
   return at;
 };
 
+const phrased = text => PHRASES.reduce((out, [phrase, value]) =>
+  out.replace(new RegExp('(^|' + BOUNDARY + ')' + escapeRe(phrase) + '(?=' + BOUNDARY + '|$)', 'gi'), '$1' + value), text);
+// Politeness carries no yes or no of its own: in "जी नहीं" or "ના જી" the other word is the answer.
+const POLITE = /^(?:जी|જી|ji)[\s,]+|[\s,]+(?:जी|જી|ji)$/gi;
+const impolite = text => {
+  const rest = text.replace(POLITE, '');
+  return rest !== text && (lastHit(rest, WORDS.yes) >= 0 || lastNo(rest) >= 0) ? rest : text;
+};
+
 // Yes, no or unsure. A yes or no said first decides; a mix that does not open with one is asked again (null).
 export function ynDetail(text) {
   const said = clean(text);
   if (!said) return { value: null, conflict: false };
   const doubt = said.search(NOT_SURE);
   if (doubt >= 0 && doubt < 8) return { value: 'unsure', conflict: false };
-  const value = plainNot(said);
+  const value = impolite(phrased(plainNot(said)));
   const yes = lastHit(value, WORDS.yes);
   const no = lastNo(value);
   const conflict = yes >= 0 && no >= 0;
@@ -150,16 +169,32 @@ export function yearsValue(text) {
 }
 
 // Latin forms need a word boundary on both sides. Indic forms may carry an ending, so only the start is checked.
-export function hasForm(text, form) {
+function findForm(text, form) {
   const haystack = String(text).toLowerCase();
   const needle = form.toLowerCase();
   const latin = /^[\x00-\x7f]+$/.test(needle);
   for (let i = haystack.indexOf(needle); i !== -1; i = haystack.indexOf(needle, i + 1)) {
     const before = i > 0 ? haystack[i - 1] : ' ';
     const after = haystack[i + needle.length] ?? ' ';
-    if (latin ? !/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after) : !/[\p{L}\p{M}]/u.test(before)) return true;
+    if (latin ? !/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after) : !/[\p{L}\p{M}]/u.test(before)) return i;
   }
-  return false;
+  return -1;
+}
+export const hasForm = (text, form) => findForm(text, form) >= 0;
+
+// The longest name wins, so that "drug name" is medical and not also the patient's name.
+function namedIn(part, choices) {
+  const forms = choices.flatMap(choice => choice.forms.map(form => [form, choice.id]))
+    .sort((a, b) => b[0].length - a[0].length);
+  const found = new Set();
+  let rest = part;
+  for (const [form, id] of forms) {
+    for (let at = findForm(rest, form); at >= 0; at = findForm(rest, form)) {
+      found.add(id);
+      rest = rest.slice(0, at) + ' '.repeat(form.length) + rest.slice(at + form.length);
+    }
+  }
+  return found;
 }
 
 const NEGATIONS = ['no', 'not', 'never', 'nothing', 'without', 'dont', 'નથી', 'નહીં', 'નહિ', 'नहीं', 'नही', 'नाही', 'ಇಲ್ಲ'];
@@ -172,8 +207,8 @@ export function pickedValues(text, choices) {
     .replace(/\boutside (lab|test)s?( reports?)?/gi, ' ') // the name of a record, not a place
     .split(JOINTS)
     .filter(part => !NEGATIONS.some(word => hasForm(part, word)) && !part.match(NO_SUFFIX));
-  return choices.filter(choice => parts.some(part => choice.forms.some(form => hasForm(part, form))))
-    .map(choice => choice.id);
+  const found = new Set(parts.flatMap(part => [...namedIn(part, choices)]));
+  return choices.filter(choice => found.has(choice.id)).map(choice => choice.id);
 }
 
 // One place that decides what an utterance means for a question.

@@ -534,8 +534,10 @@ const retryKey = question => question.type === 'yes-no' ? 'pick'
 // What was said (by voice, or typed into the box) in answer to the current question.
 function hear(text, fromBox = false) {
   halt();
-  // Except on a yes or no question, a bare "no" is a correction, often one that arrived late.
-  if (current.type !== 'yes-no' && isBare(clean(stripDone(text)), 'reject')) return rejected();
+  // A bare "no", or "that is wrong", is a correction, often one that arrived late.
+  // A plain "no" to a yes or no question is its answer.
+  const bare = clean(stripDone(text));
+  if (isBare(bare, 'reject') && (current.type !== 'yes-no' || !isBare(bare, 'no'))) return rejected();
   const result = interpret(current, text);
   if (fromBox && result.kind !== 'answer' && result.kind !== 'unsure') {
     answerInput.value = '';
@@ -648,8 +650,8 @@ function correct(text) {
     case 'skip': return commit(skipped());
     case 'finish': return showRegister();
   }
-  // "no" is the only word that throws an answer away. On a yes or no question it is the new answer.
-  if (current.type !== 'yes-no' && isBare(said, 'reject')) return redo();
+  // Only "no" or "that is wrong" throws an answer away. On a yes or no question a plain "no" is the new answer.
+  if (isBare(said, 'reject') && (current.type !== 'yes-no' || !isBare(said, 'no'))) return redo();
   if (++additions > 3) return commit(); // a noisy room must not hold the interview for ever
   const joined = (pending.text + ' ' + said).trim();
   // A pause splits one open answer into pieces: join them.

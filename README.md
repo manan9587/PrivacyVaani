@@ -145,6 +145,7 @@ also starts the app with `docker compose up` on a clean machine.
 | `site/check.mjs` | The final check, record table, picture data and CSV |
 | `site/map.mjs` | Draws where each record goes |
 | `site/pack.mjs`, `site/walk.mjs` | The two question sheets in five languages |
+| `site/words.mjs` | Wording and words from the Gujarati, Hindi and Marathi review sheets |
 | `tools/make_audio.py` | Records the spoken lines once with Gemini |
 
 Built during the hackathon with AI coding assistance.

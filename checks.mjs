@@ -111,6 +111,36 @@ test('a long yes or no answer: the opening word decides, a muddle is asked again
   for (const [said, expected] of Object.entries(cases)) assert.equal(ynDetail(said).value, expected, said);
 });
 
+test('polite and set phrases from the language review are read the right way', () => {
+  const cases = {
+    'जी नहीं': 'no', 'नहीं जी': 'no', 'जी ना': 'no', 'ના જી': 'no', 'नाही हो': 'no', 'બિલકુલ નહીં': 'no',
+    'अजिबात नाही': 'no', 'जी नहीं, हम नहीं रखते': 'no', 'हाँ जी': 'yes', 'जी हाँ': 'yes', 'હા જી': 'yes',
+    'हो ना': 'yes', 'हो हो': 'yes', 'जी, हम भेजते हैं': 'yes', 'जी': 'yes', 'दोनों': 'yes', 'બંને': 'yes',
+    'दोन्ही': 'yes', 'both': 'yes', 'दोनों नहीं': null
+  };
+  for (const [said, expected] of Object.entries(cases)) assert.equal(ynDetail(said).value, expected, said);
+});
+
+test('"that is wrong" is a rejection, while a plain no stays an answer', () => {
+  for (const said of ['ऐसा नहीं कहा', 'मी तसं म्हटलं नाही', 'મેં એવું નહોતું કહ્યું', 'wrong', 'ખોટું']) {
+    assert.ok(isBare(said, 'reject') && !isBare(said, 'no'), said);
+  }
+  for (const said of ['no', 'ના', 'नहीं', 'जी नहीं']) assert.ok(isBare(said, 'no'), said);
+});
+
+test('the longest name wins, and the added words are picked up', () => {
+  for (const said of ['દવાનું નામ', 'दवा का नाम', 'औषधाचं नाव', 'only the drug name']) {
+    assert.deepEqual(pickedValues(said, options.details), ['medical'], said);
+  }
+  assert.deepEqual(pickedValues('दवा का नाम और मरीज़ का नाम', options.details), ['contact', 'medical']);
+  assert.deepEqual(pickedValues('કબાટમાં અને લેપટોપમાં', options.places), ['file', 'computer']);
+  assert.deepEqual(pickedValues('लॉकर में, और गूगल ड्राइव पर', options.places), ['file', 'outside']);
+  assert.deepEqual(pickedValues('वॉर्डच्या फोनवर', options.places), ['phone']);
+  assert.deepEqual(commandIn('अगला सवाल'), 'skip');
+  assert.ok(hasDone('अलमारी में रखते हैं, बस इतना ही'));
+  assert.equal(stripDone('अलमारी में रखते हैं, बस इतना ही'), 'अलमारी में रखते हैं');
+});
+
 test('years: exactly one period, otherwise ask again', () => {
   const cases = [
     ['I have been working here for ten years and the register we keep for two years', null],

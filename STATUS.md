@@ -15,13 +15,14 @@ and what to say when testing is in [VOICE_TEST.md](VOICE_TEST.md).
 | Speech | Gemini when a key is set; the browser's own speech otherwise, or if Gemini refuses; Wispr Flow or typing always |
 | Recorded question audio | Walk through questions in English and Kannada |
 | Packaging | `docker compose up` with no key; a GitHub check starts it on a clean machine |
-| Automated checks | 24 checks pass; whole interviews run in a browser with typed and stand in microphone answers |
+| Automated checks | 27 checks pass; whole interviews run in a browser with typed and stand in microphone answers |
 
 ## Not done or not tested
 
 * The new version has **not been tried with a person's voice**.
 * Audit questions have no recorded audio yet (the browser's voice speaks them).
-* Gujarati, Hindi, Marathi and Kannada wording is not reviewed.
+* Gujarati, Hindi and Marathi review sheets are back and applied (wording and words). The "wording not reviewed"
+  label stays until it is confirmed that a person who reads each language checked it. Kannada is not reviewed.
 * Live link, demo video and pitch deck.
 * Starting it from a fresh GitHub download by a second person.
 
@@ -32,8 +33,8 @@ and what to say when testing is in [VOICE_TEST.md](VOICE_TEST.md).
 | Done | When | Task | Who |
 |---|---|---|---|
 | [ ] | Morning | Voice test of both sheets in Edge | Manan |
-| [ ] | By noon | Check the Hindi and Marathi wording sheets (first and extra) | Teammate |
-| [ ] | By noon | Check the Gujarati wording sheets (first and extra) | Manan |
+| [x] | By noon | Wording sheets for Gujarati, Hindi and Marathi (first and extra) | Teammate |
+| [ ] | By noon | 15 long answers written the way staff talk | Teammate and Manan |
 | [ ] | Afternoon | Voice test on laptop and phone; report problems | Teammate |
 | [ ] | Afternoon | Fix what testing finds; record audio; live link | Manan |
 | [ ] | 6 pm | Keep the new version, or go back to the earlier one | Manan |
