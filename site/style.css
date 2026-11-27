@@ -102,6 +102,7 @@ progress::-moz-progress-bar { background: var(--teal); }
 .opening-line { margin-top: 13px; color: #d5ece4; font-weight: 580; }
 #question-text { margin: 13px 0 18px; font-size: clamp(2rem, 4.5vw, 3.25rem); line-height: 1.25; letter-spacing: -.026em; }
 .question-controls, .answer-actions, .register-actions { display: flex; gap: 9px; flex-wrap: wrap; }
+.register-actions .button.secondary:not(:disabled):hover { background: #cfe8df; border-color: var(--teal); box-shadow: 0 0 0 2px var(--teal); }
 .question-controls .button { background: #ffffff15; color: #fff; border-color: #a5c4bc; }
 .question-controls .button:hover { background: #ffffff28 !important; }
 .question-controls .button:focus-visible { outline-color: #b4f5de; }

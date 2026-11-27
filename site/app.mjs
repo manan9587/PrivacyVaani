@@ -67,6 +67,7 @@ let holdCountdown;        // set only while a typed or Wispr Flow answer is coun
 let voiceWatch;           // notices talking while Wispr Flow does the listening
 let watchRequest = 0;
 let movedOnAt = 0;
+let editing = false;      // one entry is being corrected from the register
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -278,6 +279,7 @@ function showHome() {
   interview = undefined;
   current = undefined;
   pending = null;
+  editing = false;
   announce(storageProblem);
   updateSaved();
   moveTo(setup, byId('setup-title'));
@@ -635,9 +637,13 @@ function commit(answer) {
   pending = null;
   const path = questionsFor(interview);
   const position = path.findIndex(question => question.id === fromId);
-  const next = path[position + 1] || path.find(question => !interview.answers[question.id]);
+  let next = path[position + 1] || path.find(question => !interview.answers[question.id]);
+  if (editing) { // only ask a follow up that the correction has opened, then go back to the list
+    const starter = current.parent || fromId;
+    next = path.find(question => question.parent === starter && !interview.answers[question.id]);
+  }
   if (next) showQuestion(next);
-  else showRegister({ spoken: true });
+  else showRegister({ spoken: !editing });
 }
 
 function previous() {
@@ -723,6 +729,7 @@ function showRegister({ spoken = false } = {}) {
   closeMic();
   current = undefined;
   pending = null;
+  editing = false;
   interview.mode = 'register';
   const path = questionsFor(interview);
   const unanswered = path.find(question => !interview.answers[question.id]);
@@ -763,6 +770,7 @@ function showRegister({ spoken = false } = {}) {
       if (item.flag) body.append(element('p', item.flag.text, 'flag-text'));
       const edit = button(item.status === 'Unanswered' ? 'Answer' : 'Edit', () => {
         mouth.unlock();
+        editing = true;
         showQuestion(questionsFor(interview).find(question => question.id === item.id));
       }, 'quiet');
       edit.setAttribute('aria-label', edit.textContent + ' ' + item.id + ' ' + item.topic);
@@ -887,7 +895,15 @@ byId('all-button').addEventListener('click', showHome);
 byId('register-home').addEventListener('click', showHome);
 byId('review-button').addEventListener('click', () => showRegister());
 byId('export-button').addEventListener('click', downloadRegister);
-byId('print-button').addEventListener('click', () => window.print());
+// An embedded preview, such as an editor's built in browser, ignores print() without a word.
+byId('print-button').addEventListener('click', () => {
+  let opened = false;
+  window.addEventListener('beforeprint', () => { opened = true; }, { once: true });
+  window.print();
+  setTimeout(() => {
+    if (!opened) announce('This window cannot print. Open the page in Edge or Chrome, or use Download CSV.');
+  }, 500);
+});
 autoAdvance.addEventListener('change', () => {
   if (!autoAdvance.checked) {
     halt();
