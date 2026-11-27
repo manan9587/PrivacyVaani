@@ -1,8 +1,9 @@
 # Status and next steps
 
-Updated Friday 27 November 2026, morning. We submit **Saturday 28 November by 8 pm**.
+Updated Friday 27 November 2026, evening. We submit **Saturday 28 November by 8 pm**.
 
-**Read this before starting anything, so no work is repeated.** How to run the app is in [README.md](README.md).
+**Read this before starting anything, so no work is repeated.** How to run the app is in [README.md](README.md),
+and what to say when testing is in [VOICE_TEST.md](VOICE_TEST.md).
 
 ## Done. Please do not redo
 
@@ -14,14 +15,16 @@ Updated Friday 27 November 2026, morning. We submit **Saturday 28 November by 8 
 | Recorded question audio | English and Kannada, complete |
 | Register | Problems listed first: H1 retention under 3 years, WhatsApp and outside sharing, hidden numbers. CSV and print |
 | Packaging | `docker compose up` with no key; a GitHub check starts it on a clean machine |
-| Automated checks | 15 checks pass |
+| Automated checks | 16 checks pass |
+| Wispr Flow | A slow "no" used to arrive after the app had moved on. Fixed 27 November: it waits while someone talks |
 | Full runs | Typed text, and a recorded computer voice through the microphone path, both against a stand in speech service |
 | Gemini key | Checked once: a Gujarati sentence spoken by Gemini was transcribed back exactly |
 | Wording sheets and teammate brief | Written. Sent directly, not stored in this project |
 
 ## Not done or not tested
 
-* **No person's own voice has been tested yet**, in any language.
+* Testing with a person's own voice has only just started. The Wispr Flow fix above needs a retest, and no
+  Indian language has been tested by a person.
 * Gujarati, Hindi and Marathi wording is not reviewed, so their audio is not recorded yet.
 * Kannada wording is not reviewed (audio exists).
 * Live link, demo video and pitch deck.

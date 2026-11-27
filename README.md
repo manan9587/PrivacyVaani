@@ -34,6 +34,8 @@ python server.py
 4. At the WhatsApp question say “yes, on the work phone”. A follow up question appears.
 5. Finish. The register lists the two year retention and the WhatsApp copy first. Download CSV or print.
 
+What to say at every question, and ways to try to break it: [VOICE_TEST.md](VOICE_TEST.md).
+
 Using Wispr Flow, device dictation or typing? Choose **Wispr Flow or keyboard**. The cursor stays in the answer
 box, so dictation lands there; after a short pause the app takes the answer and moves on. Wispr Flow gives a web
 page no signal when it starts, so the app also notices the sound of talking and holds the countdown until the
