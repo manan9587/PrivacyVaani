@@ -56,6 +56,11 @@ def speak(text):
                 raise  # a daily limit: run again later, finished lines are not repeated
             print("rate limited, waiting 35 seconds", flush=True)
             time.sleep(35)
+        except (urllib.error.URLError, ConnectionError, TimeoutError):
+            if attempt == 5:
+                raise
+            print("connection dropped, retrying", flush=True)
+            time.sleep(5)
     parts = [
         part["data"]
         for step in reply.get("steps", []) if step.get("type") == "model_output"
