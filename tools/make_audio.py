@@ -11,6 +11,7 @@ import base64
 import json
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -45,8 +46,16 @@ def speak(text):
         headers={"x-goog-api-key": server.API_KEY, "Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=90) as response:
-        reply = json.loads(response.read().decode("utf-8"))
+    for attempt in range(1, 6):
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response:
+                reply = json.loads(response.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as error:
+            if error.code != 429 or attempt == 5:
+                raise  # a daily limit: run again later, finished lines are not repeated
+            print("rate limited, waiting 35 seconds", flush=True)
+            time.sleep(35)
     parts = [
         part["data"]
         for step in reply.get("steps", []) if step.get("type") == "model_output"

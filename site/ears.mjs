@@ -139,6 +139,7 @@ export function createEars() {
     return new Promise(resolve => {
       if (!Recognition) return resolve({ error: 'This browser cannot listen.' });
       const parts = [];
+      let interim = '';
       let recognition;
       let closed = false;
       let heard = false;
@@ -155,7 +156,9 @@ export function createEars() {
         recognition?.abort();
         resolve(result);
       };
-      const done = () => finish({ text: parts.join(' ').trim() });
+      // Words not yet marked final when the pause ends are kept, not thrown away.
+      const heardSoFar = () => [...parts, interim].join(' ').replace(/\s+/g, ' ').trim();
+      const done = () => finish({ text: heardSoFar() });
       const session = { cancel: () => finish({ cancelled: true }) };
       active = session;
       const hardStop = setTimeout(done, LONGEST_ANSWER);
@@ -167,20 +170,24 @@ export function createEars() {
         recognition.continuous = true;
         recognition.interimResults = true;
         recognition.onresult = event => {
-          if (closed) return;
+          // The recogniser sends blank results; they are not speech and must not end the answer.
+          const results = [...event.results].slice(event.resultIndex);
+          if (closed || !results.some(result => result[0].transcript.trim())) return;
           if (!heard) {
             heard = true;
             onSpeech?.();
           }
           clearTimeout(waitTimer);
           clearTimeout(closeTimer);
+          interim = '';
           for (let i = event.resultIndex; i < event.results.length; i++) {
             const text = event.results[i][0].transcript.trim();
-            if (event.results[i].isFinal && text) parts.push(text);
+            if (!event.results[i].isFinal) interim += ' ' + text;
+            else if (text) parts.push(text);
           }
-          onWorking?.(parts.join(' '));
+          onWorking?.(heardSoFar());
           // A pause splits one answer into pieces: wait for quiet before closing it.
-          closeTimer = setTimeout(done, hasDone(parts.join(' ')) ? 350 : 2000);
+          closeTimer = setTimeout(done, hasDone(heardSoFar()) ? 350 : 2000);
         };
         recognition.onerror = event => {
           if (event.error === 'no-speech' || event.error === 'aborted') return;
@@ -194,6 +201,7 @@ export function createEars() {
           finish({ error: messages[event.error] || 'Browser dictation stopped.' });
         };
         recognition.onend = () => {
+          if (interim.trim()) { parts.push(interim.trim()); interim = ''; } // a restart would lose them
           if (!closed) {
             try { open(); } catch { done(); }
           }

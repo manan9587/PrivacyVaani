@@ -47,6 +47,9 @@ for these are understood too.
 | Hearing | The browser records, the server sends the clip to `gemini-3.5-transcribe` | The browser's own speech recognition (Chrome or Edge), or typing |
 | Speaking | Recorded clips in `site/audio/` when present | The same clips; the browser's voice for anything not recorded |
 
+If Gemini refuses a clip (a quota, for example) or cannot be reached, the app switches to the browser's own
+recognition and carries on.
+
 To use Gemini, copy `.env.example` to `.env`, set `GEMINI_API_KEY`, and run `docker compose up --build` again.
 The screen says which speech service is in use, and says "key not set" when there is none.
 The key stays on the server and is never sent to the browser.

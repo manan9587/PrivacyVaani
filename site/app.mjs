@@ -386,7 +386,7 @@ async function listen() {
     onWorking: () => mine === turn && setState('working')
   });
   if (mine !== turn || result.cancelled) return;
-  if (result.error) return micFailed(result.error);
+  if (result.error) return micFailed(result.error, listen);
   if (!result.text) {
     // Nobody answered: ask once more, then wait. A question is never skipped for silence.
     if (++silences >= 2) return pause();
@@ -396,9 +396,24 @@ async function listen() {
   hear(result.text);
 }
 
-function micFailed(message) {
+// The speech service refused or could not be reached. Try the browser's own recognition before giving up.
+async function micFailed(message, resume) {
   halt();
   closeMic();
+  if (speechService === 'server' && browserCanListen()) {
+    speechService = 'browser';
+    byId('speech-badge').textContent = 'Gemini unavailable. Using this browser’s speech recognition.';
+    announce('Gemini speech is not available just now, so this browser’s speech recognition is used.');
+    const mine = turn;
+    if (await openMic() && mine === turn) {
+      voiceNote.textContent = 'Please say that again.';
+      resume();
+    } else if (mine === turn) {
+      setState('ready');
+      focusBox();
+    }
+    return;
+  }
   chooseMode('type');
   announce(message + ' Use Wispr Flow or type instead.');
   setState('ready');
@@ -473,7 +488,7 @@ async function confirmAnswer() {
     onWorking: () => mine === turn && setState('working')
   });
   if (mine !== turn || result.cancelled) return;
-  if (result.error) return micFailed(result.error);
+  if (result.error) return micFailed(result.error, confirmAnswer);
   if (!result.text) return commit();
   correct(result.text);
 }

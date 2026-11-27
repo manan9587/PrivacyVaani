@@ -43,7 +43,7 @@ STT_MODEL = os.environ.get("STT_MODEL", "gemini-3.5-transcribe")
 PORT = int(os.environ.get("PORT", "8080"))
 DAILY_LIMIT = int(os.environ.get("VOICE_DAILY_LIMIT", "600"))
 MINUTE_LIMIT = int(os.environ.get("VOICE_MINUTE_LIMIT", "60"))
-MAX_AUDIO_BYTES = 2_000_000  # well over 30 seconds of compressed speech
+MAX_AUDIO_BYTES = 600_000  # the app stops at 25 seconds; this leaves room for any browser's bitrate
 
 LANGUAGES = {"en-IN", "gu-IN", "hi-IN", "mr-IN", "kn-IN"}
 AUDIO_TYPES = {
