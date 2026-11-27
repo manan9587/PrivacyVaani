@@ -99,8 +99,30 @@ function announce(message) {
   if (message && message !== storageProblem) announceTimer = setTimeout(() => announce(''), 9000);
 }
 
+// For someone who has never seen the app: which of the four steps this is, and the one thing to do now.
+function showStep() {
+  const at = [setup, interviewView, registerView, checkView].findIndex(view => !view.hidden);
+  [...byId('steps').children].forEach((item, i) => {
+    item.classList.toggle('done', i < at);
+    if (i === at) item.setAttribute('aria-current', 'step');
+    else item.removeAttribute('aria-current');
+  });
+  const answering = inputMode === 'mic'
+    ? 'Listen to the question, then just talk. It moves on by itself.'
+    : 'Listen to the question, start Wispr Flow (or type), give the answer and stop. It moves on by itself.';
+  const walk = interview && sheetOf(interview) === 'walk';
+  byId('step-hint').textContent = [
+    'Make your choices below, then press the green Start interview button.',
+    answering,
+    'Read your answers. Press Edit on a wrong one. Then press the green “I’m done, check my answers” button.',
+    walk ? 'Read what to look at. Then press Download CSV or Print.'
+      : 'Where answers don’t agree, press Change or Both are right. Then press Download CSV or Print.'
+  ][at];
+}
+
 function moveTo(view, heading) {
   for (const section of [setup, interviewView, registerView, checkView]) section.hidden = section !== view;
+  showStep();
   window.scrollTo(0, 0);
   heading?.focus({ preventScroll: true });
 }
@@ -158,6 +180,7 @@ function chooseMode(mode) {
   byId('mode-type-setup').checked = mode === 'type';
   byId('mode-mic').setAttribute('aria-pressed', String(mode === 'mic'));
   byId('mode-type').setAttribute('aria-pressed', String(mode === 'type'));
+  showStep(); // what to do differs between talking and Wispr Flow
 }
 
 async function openMic() {

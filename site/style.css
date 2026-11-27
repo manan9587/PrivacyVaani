@@ -32,7 +32,7 @@ h2 { font-size: 1.4rem; line-height: 1.2; letter-spacing: -.025em; }
 .private-label, .save-chip { display: inline-flex; align-items: center; gap: 7px; border-radius: 100px; padding: 7px 11px; color: var(--green); background: #e5f2eb; font-weight: 650; font-size: .875rem; line-height: 1.2; }
 .save-chip.warning { color: #784112; background: #f8ecdc; }
 .status-dot { height: 7px; width: 7px; border-radius: 50%; background: #208071; flex: none; }
-.shell { width: min(100% - 48px, 1096px); margin: 46px auto 0; }
+.shell { width: min(100% - 48px, 1096px); margin: 20px auto 0; }
 .setup-layout { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
 .setup-card, .question-card, .answer-card, .register-heading, .record-card, .saved { border: 1px solid var(--line); background: white; border-radius: var(--round); }
 .setup-card { padding: clamp(24px, 4vw, 40px); }
@@ -158,6 +158,21 @@ dialog p { margin: 12px 0 0; line-height: 1.5; }
 }
 
 .language-option em { font-size: .72rem; font-style: normal; font-weight: 500; color: #775121; line-height: 1.2; }
+/* The step bar only shows where you are. It is deliberately not styled like buttons. */
+.guide-bar { max-width: 884px; margin: 0 auto 14px; }
+.shell:has(.setup:not([hidden])) .guide-bar { max-width: none; }
+.steps { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { counter-increment: step; display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: .95rem; font-weight: 650; }
+.steps li::before { content: counter(step); display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #a5c4bc; background: #fff; font-size: .82rem; }
+.steps li.done::before { content: "✓"; background: #d9f0e8; border-color: var(--teal); color: var(--green); }
+.steps li[aria-current="step"] { color: var(--navy); font-weight: 800; }
+.steps li[aria-current="step"]::before { background: var(--teal); border-color: var(--teal); color: #fff; }
+.step-hint { margin-top: 7px !important; border-left: 4px solid var(--teal); background: #fff; border-radius: 0 10px 10px 0; padding: 8px 12px; font-weight: 650; line-height: 1.4; }
+@media (max-width: 450px) {
+  .steps { gap: 4px 8px; justify-content: space-between; }
+  .steps li { gap: 4px; font-size: .78rem; }
+  .steps li::before { width: 20px; height: 20px; font-size: .72rem; }
+}
 .sheet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
 .sheet-option { position: relative; display: block; }
 .sheet-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
