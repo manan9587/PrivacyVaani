@@ -156,7 +156,8 @@ async function openMic() {
   } catch (error) {
     chooseMode('type');
     announce(error.name === 'NotAllowedError'
-      ? 'Microphone permission was refused. Use Wispr Flow or type.'
+      ? 'The browser is blocking the microphone, so the app went back to Wispr Flow / keyboard. To fix it, click the ' +
+        'icon left of the web address, set Microphone to Allow, and reload the page.'
       : (error.message || 'The microphone could not be opened.') + ' Use Wispr Flow or type.');
   }
   return micOpen;
@@ -895,6 +896,8 @@ autoAdvance.addEventListener('change', () => {
     confirmAnswer();
   }
 });
+
+byId('global-status').addEventListener('click', () => announce('')); // tap a message to close it
 
 // A key press, perhaps a dictation hotkey, means the person has not finished.
 document.addEventListener('keydown', () => holdCountdown?.());

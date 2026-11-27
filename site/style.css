@@ -131,7 +131,8 @@ textarea { margin-top: 8px; resize: vertical; line-height: 1.48; }
 .register-item small { display: block; margin-top: 3px; font-size: .875rem; color: var(--muted); }
 .register-item .reported { white-space: pre-wrap; overflow-wrap: anywhere; }
 .register-item .gap { color: #775121; }
-.global-status { margin-top: 15px; border: 1px solid #dbc7a1; border-radius: 10px; background: #fff7e6; padding: 11px 13px; color: #674919; }
+/* Fixed to the screen: at the end of the page nobody saw why the microphone had been switched off. */
+.global-status { position: fixed; z-index: 20; left: 12px; right: 12px; bottom: 12px; max-width: 640px; margin: 0 auto; border: 1px solid #dbc7a1; border-radius: 10px; background: #fff7e6; padding: 11px 13px; color: #674919; box-shadow: 0 6px 24px #112e3233; cursor: pointer; }
 .site-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; padding: 16px 0 20px; margin: 21px 0 0; border-top: 1px solid var(--line); color: var(--muted); font-size: .875rem; }
 dialog { width: min(460px, calc(100% - 28px)); padding: 24px; border: 1px solid var(--line); border-radius: 16px; color: var(--navy); }
 dialog::backdrop { background: #112e32a6; }

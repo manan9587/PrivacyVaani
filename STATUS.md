@@ -23,7 +23,8 @@ and what to say when testing is in [VOICE_TEST.md](VOICE_TEST.md).
 
 ## Not done or not tested
 
-* Testing with a person's own voice has only just started. The Wispr Flow fix above needs a retest, and no
+* Wispr Flow with a real voice works in English, including the slow "no" (checked 27 November). **The app's own
+  microphone has not yet worked with a person's voice**: on the first laptop the browser appears to block it. No
   Indian language has been tested by a person.
 * Gujarati, Hindi and Marathi wording is not reviewed, so their audio is not recorded yet.
 * Kannada wording is not reviewed (audio exists).
