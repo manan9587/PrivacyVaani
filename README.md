@@ -55,6 +55,17 @@ To use Gemini, copy `.env.example` to `.env`, set `GEMINI_API_KEY`, and run `doc
 The screen says which speech service is in use, and says "key not set" when there is none.
 The key stays on the server and is never sent to the browser.
 
+All settings are optional and listed in `.env.example`:
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `GEMINI_API_KEY` | Gemini speech to text | none: browser speech |
+| `STT_MODEL` | Transcription model | `gemini-3.5-transcribe` |
+| `GEMINI_BASE_URL` | API address | Google's `v1beta` |
+| `VOICE_DAILY_LIMIT` | Clips transcribed per day | 600 |
+| `VOICE_MINUTE_LIMIT` | Clips transcribed per minute | 60 |
+| `PORT` | Port for `python server.py` | 8080 |
+
 ## Privacy
 
 - Answers are stored in the browser on that device. There is no database.

@@ -37,12 +37,21 @@ def load_env(path=ROOT / ".env"):
 
 load_env()
 
-API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-BASE_URL = os.environ.get("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
-STT_MODEL = os.environ.get("STT_MODEL", "gemini-3.5-transcribe")
-PORT = int(os.environ.get("PORT", "8080"))
-DAILY_LIMIT = int(os.environ.get("VOICE_DAILY_LIMIT", "600"))
-MINUTE_LIMIT = int(os.environ.get("VOICE_MINUTE_LIMIT", "60"))
+PLACEHOLDER = "your-key-here"  # the value in .env.example
+
+
+def setting(name, default=""):
+    """An environment variable. Empty, or the example placeholder, counts as not set."""
+    value = os.environ.get(name, "").strip()
+    return default if value in ("", PLACEHOLDER) else value
+
+
+API_KEY = setting("GEMINI_API_KEY")
+BASE_URL = setting("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
+STT_MODEL = setting("STT_MODEL", "gemini-3.5-transcribe")
+PORT = int(setting("PORT", "8080"))
+DAILY_LIMIT = int(setting("VOICE_DAILY_LIMIT", "600"))
+MINUTE_LIMIT = int(setting("VOICE_MINUTE_LIMIT", "60"))
 MAX_AUDIO_BYTES = 600_000  # the app stops at 25 seconds; this leaves room for any browser's bitrate
 
 LANGUAGES = {"en-IN", "gu-IN", "hi-IN", "mr-IN", "kn-IN"}

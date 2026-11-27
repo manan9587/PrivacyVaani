@@ -59,3 +59,5 @@ Updated Friday 27 November 2026, morning. We submit **Saturday 28 November by 8 
 * Report a problem as: device and browser, language, question number, what you said, what appeared, what went wrong.
 * Never commit a key, real patient details, or files from any other project.
 * The repository stays private until Saturday.
+* **Only Manan clicks Submit.** After a verified submit nothing can be changed. A saved draft is submitted
+  automatically at the deadline, so treat the form as live.

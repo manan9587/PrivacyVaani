@@ -6,3 +6,7 @@ services:
     environment:
       # Optional. Empty means the app uses the browser's own speech.
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      STT_MODEL: ${STT_MODEL:-}
+      GEMINI_BASE_URL: ${GEMINI_BASE_URL:-}
+      VOICE_DAILY_LIMIT: ${VOICE_DAILY_LIMIT:-}
+      VOICE_MINUTE_LIMIT: ${VOICE_MINUTE_LIMIT:-}

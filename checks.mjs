@@ -1,6 +1,7 @@
 // node --test checks.mjs   (Node 20 or newer; the server checks also need Python 3)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { departments, languages, pack, spokenLines } from './site/pack.mjs';
@@ -249,3 +250,21 @@ test('with a key the clip goes to the speech service in the documented shape', a
     fake.close();
   }
 });
+
+test('.env.example lists every setting, and copying it unchanged means key not set', async () => {
+  const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
+  const example = read('./.env.example');
+  const used = [...read('./server.py').matchAll(/setting\("([A-Z_]+)"/g)].map(match => match[1]);
+  assert.ok(used.length >= 6);
+  for (const name of used) assert.match(example, new RegExp('^' + name + '=', 'm'), name);
+  const copied = Object.fromEntries([...example.matchAll(/^([A-Z_]+)=(.*?)\s*$/gm)]
+    .map(match => [match[1], match[2]]));
+  delete copied.PORT; // startServer chooses a free port
+  const server = await startServer(copied);
+  try {
+    assert.deepEqual(await (await fetch(server.base + '/api/status')).json(), { stt: false, message: 'key not set' });
+  } finally {
+    server.stop();
+  }
+});
+
