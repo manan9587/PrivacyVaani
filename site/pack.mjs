@@ -1,5 +1,8 @@
-// The questions. Every question captures one fixed value: yes or no, a number of years, or items from a short list.
+// The question sheets. The app runs whichever sheet is chosen.
+// "Audit" (here): every question captures one fixed value: yes or no, a number of years, or items from a short list.
 // A record is one kind of paper or file a department handles; each record gets the same questions.
+// "Walk through" (walk.mjs): open questions, answered in the person's own words.
+import { walkPack } from './walk.mjs';
 
 // `reviewed` turns true only after a person who reads the language has checked the wording.
 export const languages = {
@@ -178,6 +181,13 @@ export const pack = records.flatMap(owner => template.map(item => build(item, ow
 
 export const packVersion = 'Hospital discovery 2.0';
 
+export const packs = { audit: pack, walk: walkPack };
+
+export const sheets = {
+  audit: { name: 'Audit', note: 'Short fixed answers. Finds answers that don’t agree.' },
+  walk: { name: 'Walk through', note: 'Describe the work in your own words.' }
+};
+
 export const answerLabels = localized(
   ['Yes', 'No', 'Unsure', 'Skip'],
   ['હા', 'ના', 'ખબર નથી', 'છોડી દો'],
@@ -255,7 +265,7 @@ export function spokenLines(lang) {
     done: donePrompt[lang]
   };
   for (const [key, text] of Object.entries(retryPrompts)) lines[key] = text[lang];
-  for (const item of pack) {
+  for (const item of Object.values(packs).flat()) {
     lines[item.line] = item.prompts[lang];
     for (const followup of Object.values(item.followups).flat()) lines[followup.line] = followup.prompts[lang];
   }

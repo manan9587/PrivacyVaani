@@ -188,6 +188,7 @@ export function interpret(question, rawText) {
     return value ? { kind: 'answer', text, choice: value } : { kind: 'notUnderstood', text };
   }
   if (NOT_SURE.test(text) && text.split(/\s+/).length <= 6) return { kind: 'unsure', text };
+  if (question.type === 'text') return { kind: 'answer', text, choice: '' }; // Walk through: the words are the answer
   const value = question.type === 'years' ? yearsValue(text) : pickedValues(text, options[question.options]);
   const found = Array.isArray(value) ? value.length > 0 : value !== null;
   return found ? { kind: 'answer', text, choice: '', value } : { kind: 'notUnderstood', text };

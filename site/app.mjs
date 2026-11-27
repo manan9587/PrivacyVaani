@@ -1,7 +1,7 @@
-import { answerLabels, departments, languages, options, spokenLines, voiceHelp } from './pack.mjs';
+import { answerLabels, departments, languages, options, sheets, spokenLines, voiceHelp } from './pack.mjs';
 import {
   draftScope, draftTitle, newInterview, optionLabel, periodText, progressOf, questionsFor, readInterviews,
-  recordAnswer, redactIdentifiers, registerFor, removeInterview, saveInterview, storageKey
+  recordAnswer, redactIdentifiers, registerFor, removeInterview, saveInterview, sheetOf, storageKey
 } from './model.mjs';
 import {
   clean, commandIn, hasDone, interpret, isBare, pickedValues, startsWithNo, stripDone, yearsValue, ynDetail
@@ -248,7 +248,12 @@ function showChips(answer) {
   if (answer.status === 'unsure') add(answerLabels[language][2], 'warn');
   else if (current.type === 'yes-no') add(answerLabels[language][answer.choice === 'yes' ? 0 : 1], 'main');
   else if (current.type === 'years') add(periodText(answer.value, language), 'main');
-  else for (const id of answer.value) add(optionLabel(current, id, language), 'main');
+  else if (current.type === 'pick') for (const id of answer.value) add(optionLabel(current, id, language), 'main');
+  else { // an open answer: show the places heard in it
+    for (const id of pickedValues(answer.text, options.places)) {
+      add(options.places.find(item => item.id === id).label[language]);
+    }
+  }
   if (redactIdentifiers(answer.text) !== answer.text) add('Number hidden', 'warn');
 }
 
@@ -273,7 +278,7 @@ function updateSaved() {
     const status = hasDraft ? 'Unfinished answer saved' :
       open ? handled + ' of ' + starters + ' questions answered' : 'Ready for review';
     identity.append(element('span', [
-      departments[session.department], languages[session.language].english, status
+      departments[session.department], sheets[sheetOf(session)].name, languages[session.language].english, status
     ].join(' · '), 'saved-detail'));
     const actions = element('div', '', 'saved-actions');
     actions.append(button(open || hasDraft ? 'Resume' : 'Open answers', () => openSession(session.id)));
@@ -331,20 +336,21 @@ function promptDelete(session) {
 // ---- the interview loop: ask, listen, show, move on ----
 
 const noChoice = question => question.type === 'pick' ? [] : '';
+const valueOf = answer => answer.status === 'unsure' ? 'unsure' : answer.choice || (answer.value ?? '');
 
 function choiceOf(question, answer) {
-  if (answer?.status === 'unsure') return 'unsure';
-  return answer?.status === 'answered' ? answer.choice || answer.value : noChoice(question);
+  return answer && answer.status !== 'skipped' ? valueOf(answer) : noChoice(question);
 }
 
-// The buttons under a question: the same fixed values that speech is reduced to.
+// The buttons under a question: the same fixed values that speech is reduced to. Open answers have none.
 function buildChoices(question) {
   const language = interview.language;
   const labels = answerLabels[language];
   const list = question.type === 'yes-no' ? ['yes', 'no', 'unsure'].map((value, index) => [value, labels[index]])
     : question.type === 'years' ? YEAR_CHOICES.map(value =>
       [value, periodText(value === 'permanent' ? value : Number(value), language)])
-      : options[question.options].map(item => [item.id, item.label[language]]);
+      : question.type === 'pick' ? options[question.options].map(item => [item.id, item.label[language]]) : [];
+  choices.hidden = !list.length;
   choices.replaceChildren(...list.map(([value, label]) => {
     const control = button(label, () => changeChoice(value));
     control.dataset.choice = value;
@@ -536,7 +542,7 @@ function propose(answer) {
   pending = answer;
   tapped = false;
   movedOnAt = 0; // from now on a "no" is about this answer, not the one before
-  choice = answer.status === 'unsure' ? 'unsure' : answer.choice || answer.value;
+  choice = valueOf(answer);
   answerInput.value = redactIdentifiers(answer.text);
   interview.drafts[current.id] = { text: answerInput.value, choice };
   persist();
@@ -623,6 +629,8 @@ function correct(text) {
   if (current.type !== 'yes-no' && isBare(said, 'reject')) return redo();
   if (++additions > 3) return commit(); // a noisy room must not hold the interview for ever
   const joined = (pending.text + ' ' + said).trim();
+  // A pause splits one open answer into pieces: join them.
+  if (current.type === 'text') return propose(answerFrom('answered', '', joined));
   if (current.type === 'yes-no') {
     const { value } = ynDetail(said);
     return propose(value ? answerFrom('answered', value, said) : { ...pending, text: joined });
@@ -657,6 +665,7 @@ function redo() {
 function fromControls() {
   const text = answerInput.value.trim();
   if (choice === 'unsure') return answerFrom('unsure', '', text);
+  if (current.type === 'text') return text ? answerFrom('answered', '', text) : null;
   if (current.type === 'yes-no') {
     const value = choice || ynDetail(text).value;
     return value ? answerFrom('answered', value, text) : null;
@@ -871,25 +880,35 @@ function mismatchCard(item) {
   return card;
 }
 
+function tableRow(cells, headings = 1) {
+  const line = element('tr');
+  line.append(...cells.map((text, i) => element(i < headings ? 'th' : 'td', text)));
+  return line;
+}
+
+// Audit: one column per record. Walk through: the answers as they were given, one row per question.
 function showRecordTable(table) {
+  if (sheetOf(interview) === 'walk') {
+    table.replaceChildren(tableRow(['Record', 'Topic', 'Answer'], 3), ...registerFor(interview).flatMap(row =>
+      row.items.map(item => tableRow([row.record, item.topic, item.response || item.status]))));
+    return;
+  }
   const rows = recordTable(interview);
-  const head = element('tr');
-  head.append(element('th', 'Record'), ...rows.map(row => element('th', row.record)));
-  table.replaceChildren(head, ...TABLE_COLUMNS.map(([key, title]) => {
-    const line = element('tr');
-    line.append(element('th', title), ...rows.map(row => element('td', row.cells[key])));
-    return line;
-  }));
+  table.replaceChildren(tableRow(['Record', ...rows.map(row => row.record)], rows.length + 1),
+    ...TABLE_COLUMNS.map(([key, title]) => tableRow([title, ...rows.map(row => row.cells[key])])));
 }
 
 function showCheck() {
   leaveInterview('check');
   const { mismatches, todos, unknowns } = checkInterview(interview);
   const open = mismatches.filter(item => !item.confirmed).length;
+  const walk = sheetOf(interview) === 'walk';
   byId('check-scope').textContent = draftScope;
   showMeta(byId('check-meta'));
-  byId('check-summary').textContent = `${open} to settle, ${todos.length} to look at, ${unknowns.length} still unknown. ` +
-    'This is a first check, not a complete one.';
+  byId('check-summary').textContent = (walk ? '' : `${open} to settle, `) +
+    `${todos.length} to look at, ${unknowns.length} still unknown. This is a first check, not a complete one.` +
+    (walk ? ' Open answers are not compared with each other: use the Audit sheet for that.' : '');
+  byId('check-mismatch-box').hidden = walk;
 
   byId('check-mismatches').replaceChildren(...(mismatches.length ? mismatches.map(mismatchCard)
     : [element('p', 'No two answers disagree.', 'check-empty')]));
@@ -953,6 +972,18 @@ for (const [id, name] of Object.entries(departments)) {
   byId('department').append(new Option(name, id));
 }
 byId('department').value = 'pharmacy';
+for (const [id, sheet] of Object.entries(sheets)) {
+  const label = element('label', '', 'sheet-option');
+  const input = element('input');
+  input.type = 'radio';
+  input.name = 'sheet';
+  input.value = id;
+  input.checked = id === 'audit';
+  const display = element('span');
+  display.append(element('b', sheet.name), element('small', sheet.note));
+  label.append(input, display);
+  byId('sheets').append(label);
+}
 byId('register-title').textContent = 'Your answers';
 byId('check-eyebrow').textContent = draftTitle;
 

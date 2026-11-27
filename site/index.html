@@ -37,6 +37,10 @@
             <label class="field">Department
               <select name="department" id="department" required></select>
             </label>
+            <fieldset>
+              <legend>Question sheet</legend>
+              <div id="sheets" class="sheet-grid"></div>
+            </fieldset>
             <fieldset class="mode-field">
               <legend>How will you answer?</legend>
               <label class="pick"><input type="radio" name="setup-mode" id="mode-mic-setup"> Microphone, hands free</label>
@@ -167,7 +171,7 @@
       </div>
       <p class="register-note" id="check-summary"></p>
 
-      <article class="record-card">
+      <article class="record-card" id="check-mismatch-box">
         <h2>Answers that don’t agree</h2>
         <div id="check-mismatches"></div>
       </article>

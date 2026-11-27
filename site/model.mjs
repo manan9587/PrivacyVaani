@@ -1,5 +1,5 @@
 // model.mjs: which questions an interview has, what was answered, and how it is kept in the browser.
-import { departments, languages, options, pack, unitLabels } from './pack.mjs';
+import { departments, languages, options, packs, unitLabels } from './pack.mjs';
 import { asciiDigits } from './voice.mjs';
 
 export const storageKey = 'hospital-voice-register.v2';
@@ -13,8 +13,10 @@ export function newInterview(data, now = new Date().toISOString(), id = crypto.r
   };
 }
 
+export const sheetOf = interview => interview.sheet === 'walk' ? 'walk' : 'audit';
+
 export function questionsFor(interview) {
-  return pack.filter(question => question.department === interview.department).flatMap(question => {
+  return packs[sheetOf(interview)].filter(question => question.department === interview.department).flatMap(question => {
     const answer = interview.answers[question.id];
     const branch = answer?.status === 'answered' ? (answer.choice || 'answered') : answer?.status;
     return [question, ...(question.followups[branch] || []).map(followup => ({ ...followup, parent: question.id }))];
@@ -72,9 +74,10 @@ export function periodText(years, language = 'en') {
 export const optionLabel = (question, id, language = 'en') =>
   options[question.options].find(item => item.id === id)?.label[language] ?? id;
 
-// The captured value in words: "Yes", "3 years", "File or cupboard, Computer".
+// The captured value in words: "Yes", "3 years", "File or cupboard, Computer", or an open answer as said.
 export function valueText(question, answer) {
   if (answer?.status !== 'answered') return '';
+  if (question.type === 'text') return answer.text;
   if (question.type === 'yes-no') return { yes: 'Yes', no: 'No' }[answer.choice] ?? '';
   if (question.type === 'years') return periodText(answer.value);
   return answer.value.map(id => optionLabel(question, id)).join(', ');
@@ -91,7 +94,8 @@ export function registerFor(interview) {
     rows.get(question.record).items.push({
       id: question.id, topic: question.field, question: question.prompts[interview.language],
       status: answer ? STATUS[answer.status] : 'Unanswered',
-      response: valueText(question, answer), words: answer?.text || ''
+      response: valueText(question, answer),
+      words: question.type === 'text' && answer?.status === 'answered' ? '' : answer?.text || '' // not twice
     });
   }
   return [...rows.values()];

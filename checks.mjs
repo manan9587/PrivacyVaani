@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { departments, languages, options, pack, records, spokenLines } from './site/pack.mjs';
+import { walkPack } from './site/walk.mjs';
 import {
   newInterview, progressOf, questionsFor, readInterviews, recordAnswer, redactIdentifiers, registerFor, saveInterview
 } from './site/model.mjs';
@@ -47,7 +48,7 @@ test('every record is asked the same eight questions, in all five languages', ()
 
 test('every spoken line exists in every language and has a safe file name', () => {
   const keys = Object.keys(spokenLines('en'));
-  assert.equal(keys.length, 4 + 4 + records.length + 8);
+  assert.equal(keys.length, 4 + 4 + records.length + 8 + 22); // fixed lines, retries, Audit, Walk through
   for (const key of keys) assert.match(key, /^[\w-]+$/);
   for (const language of Object.keys(languages)) {
     const lines = spokenLines(language);
@@ -274,6 +275,51 @@ test('the record table, picture and CSV come from the same values', () => {
   assert.match(csv, /"Answers that do not agree"/);
   assert.match(csv, /For discovery and review only/);
   assert.equal(csv.trim().split('\r\n').length, 3);
+});
+
+// ---- the Walk through sheet ----
+
+const walkFor = department => ({ ...sessionFor(department), sheet: 'walk' });
+const say = (interview, id, text, choice = '') => {
+  const asked = questionsFor(interview).find(item => item.id === id);
+  recordAnswer(interview, asked, { status: 'answered', choice, text });
+};
+
+test('the Walk through sheet keeps its 16 questions, follow ups and recorded wording', () => {
+  assert.equal(walkPack.length, 16);
+  const interview = walkFor('pharmacy');
+  assert.deepEqual(questionsFor(interview).map(item => item.id), ['H1', 'H2', 'H3', 'H4']);
+  say(interview, 'H1', 'two years');
+  say(interview, 'H4', 'yes', 'yes');
+  assert.deepEqual(questionsFor(interview).map(item => item.id), ['H1', 'H1a', 'H2', 'H3', 'H4', 'H4a']);
+  const manifest = JSON.parse(readFileSync(new URL('./site/audio/manifest.json', import.meta.url), 'utf8'));
+  for (const item of walkPack) assert.equal(manifest.en[item.line], item.prompts.en, item.id);
+});
+
+test('an open answer is kept as said; "delete" inside it does not throw it away', () => {
+  const [first] = walkPack;
+  assert.deepEqual(interpret(first, 'two years and after that we delete that'),
+    { kind: 'answer', text: 'two years and after that we delete that', choice: '' });
+  assert.equal(interpret(first, 'not sure').kind, 'unsure');
+});
+
+test('Walk through is not checked for mismatches, but keeps its warnings and its own CSV', () => {
+  const interview = walkFor('pharmacy');
+  say(interview, 'H1', 'we keep it for two years');
+  say(interview, 'H2', 'in the cupboard, my number is 9876543210');
+  say(interview, 'H4', 'yes, on the work phone', 'yes');
+  const { mismatches, todos, unknowns } = checkInterview(interview);
+  assert.deepEqual(mismatches, []);
+  assert.deepEqual(todos.map(item => item.id), ['h1-years', 'phone', 'number']);
+  assert.deepEqual(unknowns.map(item => item.id), ['H1a', 'H3', 'H4a']);
+  assert.deepEqual(mapFrom(interview).links, []);
+  const csv = createCsv(interview);
+  assert.match(csv, /we keep it for two years/);
+  assert.match(csv, /"Question asked"/);
+  assert.match(csv, /\[phone redacted\]/);
+  assert.equal(csv.trim().split('\r\n').length, 1 + 6);
+  say(interview, 'H1', 'five years earlier, now one year');
+  assert.equal(checkInterview(interview).todos[0].id, 'h1-many');
 });
 
 // ---- the server ----

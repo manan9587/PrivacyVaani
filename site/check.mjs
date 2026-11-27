@@ -1,7 +1,9 @@
-// check.mjs: the final check, run only after the person is done. It compares the fixed values they saw and could
-// change. No free sentence is interpreted here. Pure logic, tested by checks.mjs.
+// check.mjs: the final check, run only after the person is done. On the Audit sheet it compares the fixed values
+// they saw and could change; no free sentence is interpreted there. The Walk through sheet is not checked for
+// mismatches. Pure logic, tested by checks.mjs.
 import { departments, languages, packVersion, records } from './pack.mjs';
-import { draftScope, hasRedaction, questionsFor, valueText } from './model.mjs';
+import { draftScope, hasRedaction, questionsFor, registerFor, sheetOf, valueText } from './model.mjs';
+import { periodsIn } from './voice.mjs';
 
 // Two answers about one record that cannot easily both be true.
 const MISMATCHES = [
@@ -18,11 +20,15 @@ const MISMATCHES = [
     ask: 'It is kept permanently, and also destroyed. Which is right?' }
 ];
 
-// Things to go and look at, most serious first. Only the first one cites law, which was checked at source.
+// Checked at source. It is the only thing in the app that cites law.
+const H1_RULE = 'Kept under three years. Drugs Rules, rule 65 (G.S.R. 588(E), 2013): Schedule H1 register records ' +
+  'are maintained for three years.';
+const HIDDEN = 'A number or ID was spoken and hidden. Record the kind of data, not the number.';
+
+// Things to go and look at, most serious first.
 const TODOS = [
   { id: 'h1-years', when: (f, record) => record.id === 'h1' && typeof f.years === 'number' && f.years < 3,
-    text: 'Kept under three years. Drugs Rules, rule 65 (G.S.R. 588(E), 2013): Schedule H1 register records are ' +
-      'maintained for three years.' },
+    text: H1_RULE },
   { id: 'agreement', when: f => f.outside === 'yes' && f.agreement === 'no',
     text: 'It goes outside the hospital without a written agreement.' },
   { id: 'agreement-unknown', when: f => f.outside === 'yes' && !f.agreement,
@@ -52,10 +58,43 @@ function factsFor(interview, record) {
 
 const recordsOf = interview => records.filter(record => record.department === interview.department);
 
-export function checkInterview(interview) {
+function unknownsOf(interview) {
+  return questionsFor(interview).filter(question => interview.answers[question.id]?.status !== 'answered')
+    .map(question => {
+      const answer = interview.answers[question.id];
+      const why = !answer ? 'Not asked' : answer.status === 'skipped' ? 'Skipped' : 'Not sure';
+      return { id: question.id, record: question.record, field: question.field, why };
+    });
+}
+
+// The Walk through sheet: the same warnings as before, from yes or no answers and the H1 period.
+function walkTodos(interview) {
+  const todos = [];
+  const add = (rank, id, question, text) => todos.push({ rank, id, record: question.record, text });
+  for (const question of questionsFor(interview)) {
+    const answer = interview.answers[question.id];
+    if (!answer) continue;
+    if (hasRedaction(answer.text || '')) add(9, 'number', question, HIDDEN);
+    if (answer.status !== 'answered') continue;
+    if (question.id === 'H1') {
+      const periods = periodsIn(answer.text);
+      if (!periods.length) add(1, 'h1-none', question, 'No period was heard. Ask for the number of years.');
+      else if (periods.length > 1) add(1, 'h1-many', question, 'More than one period was said. Confirm which applies.');
+      else if (periods[0] < 3) add(0, 'h1-years', question, H1_RULE);
+    }
+    if (question.id === 'H4' && answer.choice === 'yes') {
+      add(2, 'phone', question, 'Prescriptions travel on WhatsApp. Check who still holds a copy.');
+    }
+    if (['H7', 'H10', 'H12'].includes(question.id) && answer.choice === 'yes') {
+      add(3, 'agreement-unknown', question, 'It leaves the hospital. Confirm who receives it and under what agreement.');
+    }
+  }
+  return todos;
+}
+
+function auditFindings(interview) {
   const mismatches = [];
   const todos = [];
-  const unknowns = [];
   for (const record of recordsOf(interview)) {
     const facts = factsFor(interview, record);
     const questions = answersOf(interview, record);
@@ -76,18 +115,16 @@ export function checkInterview(interview) {
       todos.push({ id: rule.id, record: record.name, text: rule.text, rank: TODOS.indexOf(rule) });
     }
     if (questions.some(question => hasRedaction(interview.answers[question.id]?.text || ''))) {
-      todos.push({ id: 'number', record: record.name, rank: TODOS.length,
-        text: 'A number or ID was spoken and hidden. Record the kind of data, not the number.' });
-    }
-    for (const question of questions) {
-      const answer = interview.answers[question.id];
-      if (answer?.status === 'answered') continue;
-      const why = !answer ? 'Not asked' : answer.status === 'skipped' ? 'Skipped' : 'Not sure';
-      unknowns.push({ id: question.id, record: record.name, field: question.field, why });
+      todos.push({ id: 'number', record: record.name, rank: TODOS.length, text: HIDDEN });
     }
   }
-  todos.sort((a, b) => a.rank - b.rank);
-  return { mismatches, todos, unknowns };
+  return { mismatches, todos };
+}
+
+export function checkInterview(interview) {
+  const found = sheetOf(interview) === 'walk' ? { mismatches: [], todos: walkTodos(interview) } : auditFindings(interview);
+  found.todos.sort((a, b) => a.rank - b.rank);
+  return { ...found, unknowns: unknownsOf(interview) };
 }
 
 export const TABLE_COLUMNS = [
@@ -96,7 +133,7 @@ export const TABLE_COLUMNS = [
   ['years', 'Years kept'], ['destroyed', 'Destroyed afterwards']
 ];
 
-// One row per record: the record of processing in plain words.
+// Audit sheet: one row per record, the record of processing in plain words.
 export function recordTable(interview) {
   return recordsOf(interview).map(record => {
     const cells = {};
@@ -114,7 +151,9 @@ export function recordTable(interview) {
 }
 
 // Which record goes where, for the picture. `risk` is 'high', 'watch' or 'ok'; `words` is what was said.
+// Only the Audit sheet has fixed places, so only it has a picture.
 export function mapFrom(interview) {
+  if (sheetOf(interview) === 'walk') return { records: [], places: [], links: [] };
   const labels = {
     file: 'File or cupboard', room: 'Record room', computer: 'Computer', phone: 'Phone',
     outside: 'Cloud or outside', whatsapp: 'WhatsApp', outsider: 'Someone outside the hospital'
@@ -137,26 +176,40 @@ export function mapFrom(interview) {
   return { records: list, places, links };
 }
 
+const quoteCell = value => {
+  const safe = /^\s*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
+  return '"' + String(safe).replaceAll('"', '""') + '"';
+};
+const toCsv = rows => '﻿' + rows.map(row => row.map(quoteCell).join(',')).join('\r\n') + '\r\n';
+
 export function createCsv(interview) {
-  const fields = [
-    'Hospital', 'Respondent', 'Department', 'Interview language', 'Record', ...TABLE_COLUMNS.map(([, title]) => title),
-    'Answers that do not agree', 'What to check', 'Words said', 'Pack', 'Register scope'
-  ];
+  const walk = sheetOf(interview) === 'walk';
+  const who = [interview.hospital, interview.respondent, departments[interview.department],
+    languages[interview.language].english];
+  const start = ['Hospital', 'Respondent', 'Department', 'Interview language'];
+  const end = [packVersion + (walk ? ', Walk through' : ', Audit'), draftScope];
   const { mismatches, todos } = checkInterview(interview);
-  const rows = [fields];
+  const about = record => todos.filter(item => item.record === record).map(item => item.text).join(' | ');
+
+  if (walk) { // one row per question: the answers are the person's own words
+    const rows = [[...start, 'Record', 'Topic', 'Question asked', 'Status', 'Answer', 'Words said', 'What to check',
+      'Pack', 'Register scope']];
+    for (const entry of registerFor(interview)) {
+      for (const item of entry.items) {
+        rows.push([...who, entry.record, item.topic, item.question, item.status, item.response, item.words,
+          about(entry.record), ...end]);
+      }
+    }
+    return toCsv(rows);
+  }
+
+  const rows = [[...start, 'Record', ...TABLE_COLUMNS.map(([, title]) => title),
+    'Answers that do not agree', 'What to check', 'Words said', 'Pack', 'Register scope']];
   for (const row of recordTable(interview)) {
     const disagree = mismatches.filter(item => item.record === row.record)
       .map(item => item.ask + (item.confirmed ? ' (confirmed by the person)' : ''));
-    rows.push([
-      interview.hospital, interview.respondent, departments[interview.department],
-      languages[interview.language].english, row.record, ...TABLE_COLUMNS.map(([key]) => row.cells[key]),
-      disagree.join(' | '), todos.filter(item => item.record === row.record).map(item => item.text).join(' | '),
-      row.words.join(' | '), packVersion, draftScope
-    ]);
+    rows.push([...who, row.record, ...TABLE_COLUMNS.map(([key]) => row.cells[key]), disagree.join(' | '),
+      about(row.record), row.words.join(' | '), ...end]);
   }
-  const quoteCell = value => {
-    const safe = /^\s*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
-    return '"' + String(safe).replaceAll('"', '""') + '"';
-  };
-  return '\uFEFF' + rows.map(row => row.map(quoteCell).join(',')).join('\r\n') + '\r\n';
+  return toCsv(rows);
 }
