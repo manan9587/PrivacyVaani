@@ -60,8 +60,9 @@ export function createMouth() {
       };
       audio.onended = () => finish(true);
       audio.onerror = () => finish(false);
-      audio.onpause = () => finish(mine !== ticket);
-      audio.play().catch(() => finish(false));
+      // A browser fires "pause" just before "ended", so only a pause caused by stop() counts here.
+      audio.onpause = () => mine !== ticket && finish(true);
+      audio.play().catch(() => finish(mine !== ticket));
     });
   }
 
