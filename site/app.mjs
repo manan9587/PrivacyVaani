@@ -25,12 +25,13 @@ const pauseButton = byId('pause-button');
 const deleteDialog = byId('delete-dialog');
 
 const CONFIRM_MS = 3000;
+const TYPED_CONFIRM_MS = 6000; // Wispr Flow delivers words only after you stop, so allow longer
 const STATE_TEXT = {
   speaking: 'Asking…',
   listening: 'Listening. Speak now.',
   hearing: 'Hearing you…',
   working: 'Writing it down…',
-  confirm: 'Moving on in 3 seconds. Say “no” to change it.',
+  confirm: 'Moving on shortly. Say “no” if it is wrong.',
   typing: 'Taking your words. It moves on after a pause.',
   review: 'Check the answer, then press Save.',
   ready: 'Speak with Wispr Flow into the box, or type.',
@@ -57,6 +58,7 @@ let silences = 0;
 let additions = 0;
 let typeTimer;
 let confirmTimer;
+let waiting = null;       // the shown answer, while more words are being added to the box
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -170,7 +172,8 @@ function focusBox() {
   }
 }
 
-function startCountdown() {
+function startCountdown(milliseconds) {
+  countdown.firstElementChild.style.animationDuration = milliseconds + 'ms';
   countdown.classList.remove('run');
   void countdown.offsetWidth; // restart the animation
   countdown.classList.add('run');
@@ -282,6 +285,7 @@ async function showQuestion(question, { intro = false } = {}) {
   halt();
   current = question;
   pending = null;
+  waiting = null;
   paused = false;
   misses = silences = additions = 0;
   interview.mode = 'interview';
@@ -471,10 +475,11 @@ async function confirmAnswer() {
   clearTimeout(confirmTimer);
   if (!autoAdvance.checked) return setState('review');
   const mine = turn;
+  const typed = inputMode !== 'mic' || !micOpen;
   setState('confirm');
-  startCountdown();
-  if (inputMode !== 'mic' || !micOpen) {
-    confirmTimer = setTimeout(() => mine === turn && commit(), CONFIRM_MS);
+  startCountdown(typed ? TYPED_CONFIRM_MS : CONFIRM_MS);
+  if (typed) {
+    confirmTimer = setTimeout(() => mine === turn && commit(), TYPED_CONFIRM_MS);
     return;
   }
   const result = await ears.listen({
@@ -525,6 +530,7 @@ function correct(text) {
 function redo() {
   halt();
   pending = null;
+  waiting = null;
   choice = '';
   answerInput.value = '';
   delete interview.drafts[current.id];
@@ -603,6 +609,7 @@ function changeChoice(value) {
 answerInput.addEventListener('input', () => {
   if (!current) return;
   halt(); // the person is writing: stop the app's own microphone and voice
+  if (pending && !waiting) waiting = { shown: redactIdentifiers(pending.text), answer: pending };
   pending = null;
   showChips(null);
   checkpoint();
@@ -613,8 +620,15 @@ answerInput.addEventListener('input', () => {
 });
 
 function closeTyped() {
+  const earlier = waiting;
+  waiting = null;
   const text = stripDone(answerInput.value);
   if (!text.trim()) return setState('ready');
+  // Words added after the answer was shown are a correction or the rest of it: "no", "skip", or more detail.
+  if (earlier?.shown && text.startsWith(earlier.shown) && text.length > earlier.shown.length) {
+    pending = earlier.answer;
+    return correct(text.slice(earlier.shown.length));
+  }
   answerInput.value = text;
   // Detail typed after a Yes or No button is detail, not a new yes or no.
   if (current.type === 'yes-no' && choice && !ynDetail(text).value && !commandIn(text)) {

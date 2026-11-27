@@ -29,14 +29,15 @@ python server.py
 
 1. Keep **English** and **Pharmacy**, choose **Microphone, hands free**, press **Start interview**.
 2. The app asks how long the H1 register is kept. Say “two years”, then stop.
-3. It shows what it understood and moves on after three seconds. Say “no” during that time to answer again.
+3. It shows what it understood and moves on after three seconds (six with Wispr Flow or the keyboard).
+   Say “no” during that time to answer again.
 4. At the WhatsApp question say “yes, on the work phone”. A follow up question appears.
 5. Finish. The register lists the two year retention and the WhatsApp copy first. Download CSV or print.
 
 No microphone? Choose **Wispr Flow or keyboard**. The cursor stays in the answer box, so dictation lands there;
 after a short pause the app takes the answer and moves on.
 
-Say on its own: `skip`, `repeat`, `back`, `pause` or `finish`. During the three seconds, `no` reopens a written
+Say on its own: `skip`, `repeat`, `back`, `pause` or `finish`. While the answer is waiting, `no` reopens a written
 answer. End with `bas` or `that's all` to close an answer at once. Gujarati, Hindi, Marathi and Kannada words
 for these are understood too.
 
