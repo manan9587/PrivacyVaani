@@ -26,7 +26,7 @@ jobs:
           echo
           curl -sf http://localhost:8080/api/status | grep -q 'key not set'
           curl -sf http://localhost:8080/ | grep -q 'Hospital Voice Tool'
-          for f in app.mjs voice.mjs ears.mjs mouth.mjs model.mjs pack.mjs walk.mjs check.mjs map.mjs words.mjs style.css audio/manifest.json; do
+          for f in app.mjs voice.mjs ears.mjs mouth.mjs model.mjs pack.mjs walk.mjs check.mjs map.mjs words.mjs style.css audio/manifest.json audio/en/H1.mp3 audio/gu/details-h1.mp3 audio/hi/places.mp3 audio/mr/H16.mp3 audio/kn/destroyed.mp3; do
             curl -sf -o /dev/null -w "%{http_code} %{content_type} $f\n" "http://localhost:8080/$f"
           done
       - if: always()
