@@ -15,15 +15,14 @@ and what to say when testing is in [VOICE_TEST.md](VOICE_TEST.md).
 | Action list | Who (role), status, date and note on each finding; its own CSV; prints as a table |
 | Microphone | The question is shown and spoken even if the browser has not yet answered the microphone request |
 | Speech | Gemini when a key is set; the browser's own speech otherwise, or if Gemini refuses; Wispr Flow or typing always |
-| Recorded question audio | English and Gujarati: all. Hindi: Audit, and Walk through for pharmacy and lab. Kannada: Walk through |
+| Recorded question audio | Every spoken line, both sheets, all five languages |
 | Packaging | `docker compose up` with no key; a GitHub check starts it on a clean machine |
-| Automated checks | 33 checks pass; whole interviews run in a browser with typed and stand in microphone answers |
+| Strict review | Its wrong answer cases are fixed: it asks again when words could mean either thing |
+| Automated checks | 37 checks pass; whole interviews run in a browser with typed and stand in microphone answers |
 
 ## Not done or not tested
 
 * The new version has **not been tried with a person's voice**.
-* No recording yet for Marathi, for most of Kannada, or for Hindi Walk through in records, billing and OPD (daily
-  limit of the free voice service). The browser's own voice is used instead, where the device has one for that language.
 * Gujarati, Hindi, Marathi and Kannada review sheets are applied. In all four languages the Walk through WhatsApp
   question keeps the earlier wording, because the suggested ones asked two things. In Kannada the Audit WhatsApp
   question does too, because "do you send" would miss what comes in.
