@@ -22,12 +22,11 @@ and what to say when testing is in [VOICE_TEST.md](VOICE_TEST.md).
 ## Not done or not tested
 
 * The new version has **not been tried with a person's voice**.
-* No recording yet for Marathi, Kannada Audit, or Hindi Walk through for records, billing and OPD (daily limit of the
-  free voice service). The browser's own voice is used instead, where the device has one for that language.
-* Gujarati, Hindi, Marathi and Kannada review sheets are applied.
-  In all four languages the Walk through WhatsApp question keeps the earlier
-  wording, because the suggested ones asked two things; in Kannada the Audit WhatsApp question does too, because
-  "do you send" would miss what comes in.
+* No recording yet for Marathi, for most of Kannada, or for Hindi Walk through in records, billing and OPD (daily
+  limit of the free voice service). The browser's own voice is used instead, where the device has one for that language.
+* Gujarati, Hindi, Marathi and Kannada review sheets are applied. In all four languages the Walk through WhatsApp
+  question keeps the earlier wording, because the suggested ones asked two things. In Kannada the Audit WhatsApp
+  question does too, because "do you send" would miss what comes in.
 * Live link, demo video and pitch deck.
 * Starting it from a fresh GitHub download by a second person.
 
