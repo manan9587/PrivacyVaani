@@ -81,13 +81,17 @@ Press **All interviews**, choose **Walk through**, **Start interview**.
 | A pause | Stop in the middle; if it shows the first half, carry on talking | Both halves count |
 | A phone number | Say "my number is 98765 43210" inside an answer | The number is hidden |
 | Skipping | Say only "skip" | It goes to the next question |
+| A denial | At "Where do you keep it": "neither on the phone nor on the computer, only in the cupboard" | File or cupboard only |
+| A vague number | At "How many years": "less than three years" | It asks for the number again |
+| Changing your mind | When a value is shown, say "that's not right" | You can answer again |
+| Pause | Press **Pause**, then talk | Nothing is heard until **Resume** |
 | Silence | With the app's microphone, say nothing | It asks once more, then waits |
 | Noise | Answer with a fan, TV or people talking | The value is still right |
 
 ## Other languages
 
-Choose the language on the first screen and give the same answers in your own words. The wording in Indian
-languages is still being checked.
+Choose the language on the first screen and give the same answers in your own words. Every question has recorded
+audio. Report any wording a hospital worker would not use, and any word that sounds wrong.
 
 ## Report what happened
 

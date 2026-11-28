@@ -7,6 +7,7 @@ Patient records travel: a prescription reaches the pharmacy, a phone, the hospit
 The staff who know where they go are busy, think in their own language and will not fill a long form.
 This app **asks them aloud, one question at a time, and then checks what they said**: answers that don't agree,
 an action list of what to look at and who will, a picture of where each record goes, and a draft record to download.
+The questions are asked and answered in **English, Gujarati, Hindi, Marathi or Kannada**.
 
 It is a discovery aid. It does not certify compliance with any law.
 
@@ -49,11 +50,12 @@ Everything to say, for both sheets, and ways to try to break it: [VOICE_TEST.md]
 ## While you answer
 
 - The value the app took is shown. It moves on after three seconds (six with Wispr Flow or the keyboard).
-- Say **no** in that time to answer again; on a yes or no question say the right answer.
+- Say **no** (or "that is wrong") in that time to answer again; on a yes or no question say the right answer.
 - If it cannot find the value (two different numbers of years, for example) it asks once more, then records
   **Unsure** and keeps your words. Nothing else is judged until you ask for the check.
-- Say on its own: `skip`, `repeat`, `back`, `pause` or `finish`. End with `bas` or `that's all` to close at once.
-  Gujarati, Hindi, Marathi and Kannada words for these are understood too.
+- Say on its own: `skip`, `repeat`, `back`, `pause` or `finish`. You can end with `bas` or `that's all`: it is not
+  kept as part of the answer, and without a key it also closes the answer at once. Gujarati, Hindi, Marathi and
+  Kannada words for these are understood too.
 
 Using Wispr Flow, device dictation or typing? Choose **Wispr Flow or keyboard**. The cursor stays in the answer
 box, so dictation lands there. Wispr Flow gives a web page no signal when it starts, so the app also notices the
@@ -64,7 +66,7 @@ sound of talking and holds the countdown until the words arrive. This needs micr
 | Job | With a Gemini key | Without a key |
 |---|---|---|
 | Hearing | The browser records (up to 60 seconds), the server sends the clip to `gemini-3.5-transcribe` | The browser's own speech recognition (Chrome or Edge), or typing |
-| Speaking | Recorded clips in `site/audio/` when present | The same clips; the browser's voice for anything not recorded |
+| Speaking | Recorded clips in `site/audio/`, for every question in all five languages | The same clips |
 
 If Gemini refuses a clip (a quota, for example) or cannot be reached, the app switches to the browser's own
 recognition and carries on.
@@ -142,9 +144,10 @@ It is a first check, not a complete one.
 node --test checks.mjs
 ```
 
-Node 20 or newer and Python 3. The checks cover both sheets, long and rambling answers, every mismatch, the action
-list, number hiding, and the server with and without a key against a stand-in speech service. A GitHub workflow runs them and
-also starts the app with `docker compose up` on a clean machine.
+Node 20 or newer and Python 3. The checks cover both sheets, long and rambling answers, wording that could be read
+two ways, every button and choice said back in all five languages, every mismatch, the action list, number hiding,
+and the server with and without a key against a stand-in speech service. A GitHub workflow runs them and also starts
+the app with `docker compose up` on a clean machine.
 
 ## Files
 
@@ -159,7 +162,7 @@ also starts the app with `docker compose up` on a clean machine.
 | `site/check.mjs` | The final check, action list, record table, picture data and CSV |
 | `site/map.mjs` | Draws where each record goes |
 | `site/pack.mjs`, `site/walk.mjs` | The two question sheets in five languages |
-| `site/words.mjs` | Wording and words from the Gujarati, Hindi and Marathi review sheets |
+| `site/words.mjs` | Wording and words from the Gujarati, Hindi, Marathi and Kannada review sheets |
 | `tools/make_audio.py` | Records the spoken lines once with Gemini |
 
 Built during the hackathon with AI coding assistance.
