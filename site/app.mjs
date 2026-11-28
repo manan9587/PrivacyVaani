@@ -45,6 +45,7 @@ const STATE_TEXT = {
   working: 'Writing it down…',
   confirm: 'Moving on shortly. Say “no” if it is wrong.',
   holding: 'Waiting for your words…',
+  permission: 'Waiting for the microphone. Press Allow, or choose Wispr Flow / keyboard.',
   typing: 'Taking your words. It moves on after a pause.',
   review: 'Check the answer, then press Save.',
   ready: 'Speak with Wispr Flow into the box, or type.',
@@ -64,6 +65,7 @@ let deletionTarget;
 let storageProblem = '';
 let speechService = 'none'; // 'server', 'browser' or 'none'
 let micOpen = false;
+let micRequest;           // set while the browser has not yet answered the microphone request
 let inputMode = 'mic';
 let paused = false;
 let turn = 0;             // work started in an earlier turn is ignored
@@ -187,23 +189,33 @@ function chooseMode(mode) {
   showStep(); // what to do differs between talking and Wispr Flow
 }
 
-async function openMic() {
-  if (micOpen) return true;
-  try {
-    await ears.prepare(speechService);
-    micOpen = true;
-  } catch (error) {
+// Resolves true once the microphone is open. A browser may never answer (a request nobody sees), so no question
+// waits for this before it is shown and spoken: only listening does.
+function openMic() {
+  if (micOpen) return Promise.resolve(true);
+  if (micRequest) return micRequest;
+  const request = ears.prepare(speechService).then(open => {
+    if (request !== micRequest) return false; // closed while the browser was still asking
+    micRequest = undefined;
+    micOpen = open;
+    return open;
+  }, error => {
+    if (request !== micRequest) return false;
+    micRequest = undefined;
     chooseMode('type');
     announce(error.name === 'NotAllowedError'
       ? 'The browser is blocking the microphone, so the app went back to Wispr Flow / keyboard. To fix it, click the ' +
         'icon left of the web address, set Microphone to Allow, and reload the page.'
       : (error.message || 'The microphone could not be opened.') + ' Use Wispr Flow or type.');
-  }
-  return micOpen;
+    return false;
+  });
+  micRequest = request;
+  return request;
 }
 
 function closeMic() {
   ears.release();
+  micRequest = undefined;
   micOpen = false;
   closeWatch();
 }
@@ -438,10 +450,10 @@ async function showQuestion(question, { intro = false } = {}) {
   // Selected, so that dictating again replaces an earlier answer instead of adding to it.
   if (inputMode === 'type' && answerInput.value) answerInput.select();
 
-  const mine = turn;
-  if (inputMode === 'type') openWatch(); // not awaited: the question is asked whether or not this is allowed
-  if (inputMode === 'mic' && !micOpen) await openMic();
-  if (mine === turn) ask({ intro });
+  // Neither is awaited: the question is asked whether or not the microphone has been allowed yet.
+  if (inputMode === 'type') openWatch();
+  else openMic();
+  ask({ intro });
 }
 
 async function say(keys) {
@@ -476,12 +488,17 @@ async function retry(key) {
 async function listen() {
   if (!current) return;
   if (paused) return setState('paused');
+  const mine = turn;
+  if (inputMode === 'mic' && micRequest) {
+    setState('permission');
+    await micRequest;
+    if (mine !== turn) return;
+  }
   if (inputMode !== 'mic' || !micOpen) {
     setState('ready');
     focusBox();
     return;
   }
-  const mine = turn;
   mouth.beep();
   setState('listening');
   const result = await ears.listen({
@@ -1092,7 +1109,6 @@ setupForm.addEventListener('submit', async event => {
   data.respondent = data.respondent.trim() || 'Demo respondent';
   try { localStorage.setItem('hospital-voice-language', data.language); } catch { /* only a convenience */ }
   await detection; // do not start before we know which speech service there is
-  if (inputMode === 'mic') await openMic();
   interview = newInterview(data);
   showQuestion(questionsFor(interview)[0], { intro: true });
 });

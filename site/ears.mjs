@@ -70,28 +70,33 @@ export function createEars() {
   let context;
   let analyser;
   let active = null; // the one listen that is running
+  let releases = 0;  // a microphone allowed after release() must not be left open
 
+  // Resolves true once the microphone is ready, false if it was released while the browser was still asking.
   async function prepare(nextMode) {
     mode = nextMode;
     if (mode === 'none') throw new Error('This browser cannot listen.');
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error('The microphone needs http://localhost or an https address.');
     }
+    const asked = releases;
     const granted = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     });
-    if (mode === 'browser') {
-      granted.getTracks().forEach(track => track.stop()); // the recogniser opens its own
-      return;
+    if (asked !== releases || mode === 'browser') { // the recogniser opens its own
+      granted.getTracks().forEach(track => track.stop());
+      return asked === releases;
     }
     stream = granted;
     context = new (window.AudioContext || window.webkitAudioContext)();
     analyser = context.createAnalyser();
     analyser.fftSize = 1024;
     context.createMediaStreamSource(stream).connect(analyser);
+    return true;
   }
 
   function release() {
+    releases++;
     cancel();
     stream?.getTracks().forEach(track => track.stop());
     context?.close().catch(() => {});
