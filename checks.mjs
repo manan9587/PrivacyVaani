@@ -9,7 +9,9 @@ import { walkPack } from './site/walk.mjs';
 import {
   newInterview, progressOf, questionsFor, readInterviews, recordAnswer, redactIdentifiers, registerFor, saveInterview
 } from './site/model.mjs';
-import { checkInterview, createCsv, mapFrom, recordTable } from './site/check.mjs';
+import {
+  actionsFor, checkInterview, createActionCsv, createCsv, mapFrom, recordTable, roleLabel, ROLES, setAction
+} from './site/check.mjs';
 import {
   commandIn, hasDone, interpret, isBare, periodsIn, pickedValues, stripDone, yearsValue, ynDetail
 } from './site/voice.mjs';
@@ -350,6 +352,84 @@ test('Walk through is not checked for mismatches, but keeps its warnings and its
   assert.equal(csv.trim().split('\r\n').length, 1 + 6);
   say(interview, 'H1', 'five years earlier, now one year');
   assert.equal(checkInterview(interview).todos[0].id, 'h1-many');
+});
+
+// ---- the action list ----
+
+const rowFor = (interview, key) => actionsFor(interview).find(row => row.key === key);
+
+test('the action list has what is still to settle, what to look at and one row per record with unknowns', () => {
+  const interview = sessionFor('pharmacy');
+  give(interview, 'h1-years', 2);
+  give(interview, 'rx-named', 'yes');
+  give(interview, 'rx-locked', 'no');
+  const rows = actionsFor(interview);
+  assert.deepEqual(rows.map(row => row.key), [
+    'disagree:rx:named-unlocked', 'check:Schedule H1 register:h1-years', 'check:Prescriptions:unlocked',
+    'find:Schedule H1 register', 'find:Prescriptions'
+  ]);
+  assert.match(rows[0].text, /^Settle which is right\. It is not locked/);
+  assert.match(rows.at(-1).text, /^Find out: Patient details, Where kept,/);
+  assert.ok(rows.every(row => row.who === '' && row.status === 'open' && !row.due && !row.note));
+  assert.equal(roleLabel(interview, ''), 'Pharmacy lead (suggested)');
+  assert.equal(roleLabel(interview, 'pharmacy'), 'Pharmacy lead');
+  assert.equal(roleLabel(sessionFor('records'), ''), 'Medical records lead (suggested)');
+  for (const department of Object.keys(departments)) assert.ok(ROLES[department], department);
+  assert.ok(!Object.values(ROLES).some(role => /DPO|officer/i.test(role)));
+
+  const card = checkInterview(interview).mismatches[0];
+  interview.confirmed[card.key] = card.signature;
+  assert.ok(!rowFor(interview, 'disagree:rx:named-unlocked'), '"Both are right" settles it');
+});
+
+test('what the person sets is kept, but "Resolved" falls back to open when the answer behind it changes', () => {
+  const interview = sessionFor('pharmacy');
+  const key = 'check:Schedule H1 register:h1-years';
+  give(interview, 'h1-years', 2);
+  setAction(interview, rowFor(interview, key), 'who', 'privacy');
+  setAction(interview, rowFor(interview, key), 'status', 'resolved');
+  setAction(interview, rowFor(interview, key), 'due', '2026-12-15');
+  setAction(interview, rowFor(interview, key), 'note', 'ring me on 98765 43210');
+  const kept = rowFor(interview, key);
+  assert.deepEqual([kept.who, kept.status, kept.due, kept.note],
+    ['privacy', 'resolved', '2026-12-15', 'ring me on [phone redacted]']);
+
+  give(interview, 'rx-locked', 'yes'); // an answer that has nothing to do with it
+  assert.equal(rowFor(interview, key).status, 'resolved');
+  give(interview, 'h1-years', 1);
+  const reopened = rowFor(interview, key);
+  assert.deepEqual([reopened.who, reopened.status, reopened.due], ['privacy', 'open', '2026-12-15']);
+  // choosing a person afterwards must not bring the old "Resolved" back
+  setAction(interview, reopened, 'who', 'admin');
+  assert.equal(rowFor(interview, key).status, 'open');
+  give(interview, 'h1-years', 5);
+  assert.ok(!rowFor(interview, key));
+});
+
+test('the action list downloads on its own, with the suggestion marked and formulas made harmless', () => {
+  const interview = sessionFor('pharmacy');
+  give(interview, 'rx-whatsapp', 'yes');
+  give(interview, 'h1-years', 2);
+  setAction(interview, rowFor(interview, 'check:Prescriptions:phone'), 'note', '=HYPERLINK("x")');
+  setAction(interview, rowFor(interview, 'check:Prescriptions:phone'), 'status', 'checking');
+  const lines = createActionCsv(interview).trim().split('\r\n');
+  assert.equal(lines.length, 1 + actionsFor(interview).length);
+  assert.match(lines[0], /"What to check","Who","Status","Check by","Note"/);
+  const phone = lines.find(line => line.includes('Copies sit on phones'));
+  assert.match(phone, /"Pharmacy lead \(suggested\)","Checking","","'=HYPERLINK\(""x""\)"/);
+  assert.ok(!createCsv(interview).includes('HYPERLINK'), 'the record download is unchanged');
+});
+
+test('on Walk through the same warning from two answers is one action', () => {
+  const interview = walkFor('pharmacy');
+  say(interview, 'H1', 'three years, my number is 9876543210');
+  say(interview, 'H2', 'in the cupboard, call 9876543210');
+  const rows = actionsFor(interview);
+  assert.equal(new Set(rows.map(row => row.key)).size, rows.length);
+  assert.equal(rows.filter(row => row.key === 'check:Schedule H1 register:number').length, 1);
+  setAction(interview, rowFor(interview, 'check:Schedule H1 register:number'), 'status', 'resolved');
+  assert.equal(rowFor(interview, 'check:Schedule H1 register:number').status, 'resolved');
+  assert.match(createActionCsv(interview), /"Walk through"/);
 });
 
 // ---- the server ----

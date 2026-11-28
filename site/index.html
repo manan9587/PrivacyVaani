@@ -173,7 +173,7 @@
         <p id="check-scope"></p>
         <dl class="register-meta" id="check-meta"></dl>
         <div class="register-actions no-print">
-          <button class="button primary" type="button" id="export-button">Download CSV</button>
+          <button class="button primary" type="button" id="export-button">Download record</button>
           <button class="button secondary" type="button" id="print-button">Print</button>
           <button class="button secondary" type="button" id="check-back">Back to my answers</button>
         </div>
@@ -185,8 +185,14 @@
         <div id="check-mismatches"></div>
       </article>
       <article class="record-card">
-        <h2>What to look at</h2>
-        <ul id="check-todos" class="check-list"></ul>
+        <h2>Action list</h2>
+        <p class="action-help action-extra no-print">What is left to look at. Say who will check each one, if you like. The status is what you set; the app does not verify it.</p>
+        <ul id="check-actions" class="action-list"></ul>
+        <div class="action-extra table-scroll print-only"><table id="action-print" class="record-table"></table></div>
+        <div class="action-extra action-download no-print">
+          <button class="button secondary" type="button" id="actions-button">Download action list</button>
+          <span id="action-count"></span>
+        </div>
       </article>
       <article class="record-card" id="check-unknown-box">
         <h2>Still unknown</h2>

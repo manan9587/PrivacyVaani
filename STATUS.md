@@ -1,6 +1,6 @@
 # Status and next steps
 
-Updated Friday 27 November 2026, night. **Code freeze Sunday 29 November 12 noon. Submit by 9 pm.**
+Updated Saturday 28 November 2026. **Code freeze Sunday 29 November 12 noon. Submit by 9 pm.**
 
 **Read this before starting anything, so no work is repeated.** How to run the app is in [README.md](README.md),
 and what to say when testing is in [VOICE_TEST.md](VOICE_TEST.md).
@@ -11,11 +11,12 @@ and what to say when testing is in [VOICE_TEST.md](VOICE_TEST.md).
 |---|---|
 | Two question sheets | **Audit** (fixed values, finds answers that don't agree) and **Walk through** (open answers), in five languages |
 | Interview | Asks aloud, listens, shows what it took, moves on; "no" reopens; long answers up to 60 seconds |
-| After the interview | "Your answers" with Edit, then a final check: mismatches, what to look at, picture, record, CSV and print |
+| After the interview | "Your answers" with Edit, then a final check: mismatches, action list, picture, record, CSV and print |
+| Action list | Who (role), status, date and note on each finding; its own CSV; prints as a table |
 | Speech | Gemini when a key is set; the browser's own speech otherwise, or if Gemini refuses; Wispr Flow or typing always |
 | Recorded question audio | Walk through questions in English and Kannada |
 | Packaging | `docker compose up` with no key; a GitHub check starts it on a clean machine |
-| Automated checks | 27 checks pass; whole interviews run in a browser with typed and stand in microphone answers |
+| Automated checks | 31 checks pass; whole interviews run in a browser with typed and stand in microphone answers |
 
 ## Not done or not tested
 

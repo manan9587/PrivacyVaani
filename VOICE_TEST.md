@@ -42,10 +42,20 @@ Choose **English**, **Pharmacy**, **Audit**, then **Start interview**.
 Then, on **Your answers**, press **I’m done, check my answers**.
 
 **Good result:** two answers that don't agree (H1: not locked but only named people; prescriptions: three years but
-never destroyed). "What to look at" starts with the H1 two years. A picture and a table follow.
+never destroyed). The **Action list** shows those two first, then the H1 two years. A picture and a table follow.
 
 Now press **Change** on one of them, answer again, and see that you come back and that it disappears.
-Press **Both are right** on the other.
+Press **Both are right** on the other. Both rows leave the action list.
+
+### The action list (2 minutes, by hand, no speaking)
+
+| Do this | Good result |
+|---|---|
+| On one row set **Who** to Privacy lead and **Status** to Resolved | The row says "Resolved" and the count below goes up |
+| Open **Date or note**, pick a date, type "call 98765 43210" and click elsewhere | The number is hidden |
+| Press **Download action list** and open the file | One line per row, with your choices. Others say "(suggested)" |
+| Reload the page, open the saved interview | Your choices are still there |
+| Press **Print** (Edge or Chrome) | The action list is a table, with no buttons |
 
 ## Part 2: Walk through sheet
 
@@ -60,7 +70,7 @@ Press **All interviews**, choose **Walk through**, **Start interview**.
 | 5 | WhatsApp | "Yes, on the pharmacist's phone" |
 | 6 | Whose phone, and who sees it | "The pharmacist's own phone and a shop group" |
 
-**Good result:** after "check my answers", the two years and WhatsApp are listed to look at.
+**Good result:** after "check my answers", the two years and WhatsApp are on the action list.
 
 ## Then try to break it (either sheet)
 

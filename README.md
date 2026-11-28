@@ -6,7 +6,7 @@ Theme: Healthcare access
 Patient records travel: a prescription reaches the pharmacy, a phone, the hospital system and the insurer.
 The staff who know where they go are busy, think in their own language and will not fill a long form.
 This app **asks them aloud, one question at a time, and then checks what they said**: answers that don't agree,
-what needs looking at, a picture of where each record goes, and a draft record to download.
+an action list of what to look at and who will, a picture of where each record goes, and a draft record to download.
 
 It is a discovery aid. It does not certify compliance with any law.
 
@@ -29,8 +29,8 @@ python server.py
 
 | Sheet | Questions | At the end |
 |---|---|---|
-| **Audit** (selected first) | Short ones with a fixed value: yes or no, years, places, patient details | Finds answers that don't agree, what to look at, a picture, the record |
-| **Walk through** | Open ones, answered in your own words | What to look at and the answers |
+| **Audit** (selected first) | Short ones with a fixed value: yes or no, years, places, patient details | Finds answers that don't agree, an action list, a picture, the record |
+| **Walk through** | Open ones, answered in your own words | An action list and the answers |
 
 ## Try it in two minutes
 
@@ -40,6 +40,7 @@ python server.py
 3. For the H1 register say the cupboard is **not** locked, and that **only named people** can open it.
 4. At the end look through **Your answers**, then press **I’m done, check my answers**. The two answers that don't
    agree are shown side by side, with a picture of where each record goes.
+5. In **Action list**, choose who will check an item and its status, then press **Download action list**.
 
 Everything to say, for both sheets, and ways to try to break it: [VOICE_TEST.md](VOICE_TEST.md).
 
@@ -93,11 +94,17 @@ All settings are optional and listed in `.env.example`:
 - nobody outside gets it, yet it is kept in the cloud or outside;
 - kept for a number of years but never destroyed, or kept permanently and also destroyed.
 
-**What to look at**: shared outside without a written agreement, copies on phones, not locked, on a computer
-without named access, a hidden number, and a Schedule H1 register kept under three years. Only that last one cites
+**Action list**: one row for each pair still to settle, for each thing to look at (shared outside without a written
+agreement, copies on phones, not locked, on a computer without named access, a hidden number, a Schedule H1 register
+kept under three years), and for each record with unknown answers. Only the three year H1 row cites
 law: the Drugs and Cosmetics Rules, rule 65 (inserted by
 [G.S.R. 588(E) of 30 August 2013](https://cdsco.gov.in/opencms/opencms/en/Acts-and-rules/Drugs-Rules/)), says these
 records are maintained for three years.
+
+On each row you can choose **Who** (a role, never a name), **Status** (Open, Checking, Resolved), a date and a note.
+The department's own lead is shown as **suggested** until you choose: the app assigns nobody. The status is what you
+set, and the app does not verify it. If an answer behind a row is changed, the row goes back to Open. The list
+downloads as its own CSV and prints as a table.
 
 It is a first check, not a complete one.
 
@@ -107,8 +114,8 @@ It is a first check, not a complete one.
 - The server keeps no audio and logs no transcripts, only method, path and status.
 - Speech goes to a third party to be turned into text: Google Gemini with a key, otherwise your browser's
   speech provider. Wispr Flow and device dictation use their own services.
-- Long numbers, phone numbers, PAN and email addresses are hidden before an answer is saved. This cannot
-  take back audio already sent, and it does not hide names.
+- Long numbers, phone numbers, PAN and email addresses are hidden before an answer or an action note is saved.
+  This cannot take back audio already sent, and it does not hide names.
 - Silence is not uploaded: a clip is sent only when speech was detected.
 - In Wispr Flow or keyboard mode the app only measures how loud the microphone is. It records and sends nothing.
 - Auto advance is a convenience for the person answering. It is not consent for anything.
@@ -117,6 +124,8 @@ It is a first check, not a complete one.
 
 - Nine kinds of record across five departments. It does not map everything a hospital holds.
 - The record shows what staff say. It cannot tell whether an answer is true.
+- The action list is a note to yourselves. It sends no reminders and has no sign in, so anyone using that browser
+  can change it.
 - Questions and spoken lines in Gujarati, Hindi, Marathi and Kannada were drafted with AI. Any language
   marked "wording not reviewed" on the start screen has not been checked by a person who reads it.
 - Not built: Excel export, import and export of saved interviews, vendor assignment, other laws' views.
@@ -128,8 +137,8 @@ It is a first check, not a complete one.
 node --test checks.mjs
 ```
 
-Node 20 or newer and Python 3. The checks cover both sheets, long and rambling answers, every mismatch, number
-hiding, and the server with and without a key against a stand-in speech service. A GitHub workflow runs them and
+Node 20 or newer and Python 3. The checks cover both sheets, long and rambling answers, every mismatch, the action
+list, number hiding, and the server with and without a key against a stand-in speech service. A GitHub workflow runs them and
 also starts the app with `docker compose up` on a clean machine.
 
 ## Files
@@ -142,7 +151,7 @@ also starts the app with `docker compose up` on a clean machine.
 | `site/mouth.mjs` | Speaking the questions |
 | `site/voice.mjs` | Turns an utterance into a value: yes or no, years, places, commands |
 | `site/model.mjs` | Saved interviews, number hiding, the answers list |
-| `site/check.mjs` | The final check, record table, picture data and CSV |
+| `site/check.mjs` | The final check, action list, record table, picture data and CSV |
 | `site/map.mjs` | Draws where each record goes |
 | `site/pack.mjs`, `site/walk.mjs` | The two question sheets in five languages |
 | `site/words.mjs` | Wording and words from the Gujarati, Hindi and Marathi review sheets |

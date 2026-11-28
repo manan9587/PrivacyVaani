@@ -1,8 +1,10 @@
 // check.mjs: the final check, run only after the person is done. On the Audit sheet it compares the fixed values
 // they saw and could change; no free sentence is interpreted there. The Walk through sheet is not checked for
 // mismatches. Pure logic, tested by checks.mjs.
-import { departments, languages, packVersion, records } from './pack.mjs';
-import { draftScope, hasRedaction, questionsFor, registerFor, sheetOf, valueText } from './model.mjs';
+import { departments, languages, packVersion, records, sheets } from './pack.mjs';
+import {
+  draftScope, hasRedaction, questionsFor, redactIdentifiers, registerFor, sheetOf, valueText
+} from './model.mjs';
 import { periodsIn } from './voice.mjs';
 
 // Two answers about one record that cannot easily both be true.
@@ -25,22 +27,24 @@ const H1_RULE = 'Kept under three years. Drugs Rules, rule 65 (G.S.R. 588(E), 20
   'are maintained for three years.';
 const HIDDEN = 'A number or ID was spoken and hidden. Record the kind of data, not the number.';
 
-// Things to go and look at, most serious first.
+// Things to go and look at, most serious first. `uses` names the answers each one came from.
 const TODOS = [
-  { id: 'h1-years', when: (f, record) => record.id === 'h1' && typeof f.years === 'number' && f.years < 3,
-    text: H1_RULE },
-  { id: 'agreement', when: f => f.outside === 'yes' && f.agreement === 'no',
+  { id: 'h1-years', uses: ['years'], text: H1_RULE,
+    when: (f, record) => record.id === 'h1' && typeof f.years === 'number' && f.years < 3 },
+  { id: 'agreement', uses: ['outside', 'agreement'], when: f => f.outside === 'yes' && f.agreement === 'no',
     text: 'It goes outside the hospital without a written agreement.' },
-  { id: 'agreement-unknown', when: f => f.outside === 'yes' && !f.agreement,
+  { id: 'agreement-unknown', uses: ['outside', 'agreement'], when: f => f.outside === 'yes' && !f.agreement,
     text: 'It goes outside the hospital. Check whether there is a written agreement.' },
-  { id: 'phone', when: f => f.whatsapp === 'yes' || f.places?.includes('phone'),
+  { id: 'phone', uses: ['whatsapp', 'places'], when: f => f.whatsapp === 'yes' || f.places?.includes('phone'),
     text: 'Copies sit on phones. Find out whose phones, and who still holds a copy.' },
-  { id: 'unlocked', when: f => f.locked === 'no', text: 'Not locked or behind a password. Check who can reach it.' },
-  { id: 'computer', when: f => f.places?.includes('computer') && f.named !== 'yes',
+  { id: 'unlocked', uses: ['locked'], when: f => f.locked === 'no',
+    text: 'Not locked or behind a password. Check who can reach it.' },
+  { id: 'computer', uses: ['places', 'named'], when: f => f.places?.includes('computer') && f.named !== 'yes',
     text: 'On a computer without named access. Check logins and shared passwords.' },
-  { id: 'holder', when: f => f.places?.includes('outside'),
+  { id: 'holder', uses: ['places'], when: f => f.places?.includes('outside'),
     text: 'Kept in the cloud or with someone outside. Check who holds it and whether you can get it back.' },
-  { id: 'forever', when: f => f.years === 'permanent', text: 'Kept permanently. Check whether that is needed.' }
+  { id: 'forever', uses: ['years'], when: f => f.years === 'permanent',
+    text: 'Kept permanently. Check whether that is needed.' }
 ];
 
 const answersOf = (interview, record) =>
@@ -70,7 +74,10 @@ function unknownsOf(interview) {
 // The Walk through sheet: the same warnings as before, from yes or no answers and the H1 period.
 function walkTodos(interview) {
   const todos = [];
-  const add = (rank, id, question, text) => todos.push({ rank, id, record: question.record, text });
+  const add = (rank, id, question, text) => todos.push({
+    rank, id, record: question.record, text,
+    evidence: JSON.stringify([interview.answers[question.id].choice, interview.answers[question.id].text])
+  });
   for (const question of questionsFor(interview)) {
     const answer = interview.answers[question.id];
     if (!answer) continue;
@@ -112,10 +119,17 @@ function auditFindings(interview) {
       });
     }
     for (const rule of TODOS.filter(item => item.when(facts, record))) {
-      todos.push({ id: rule.id, record: record.name, text: rule.text, rank: TODOS.indexOf(rule) });
+      todos.push({
+        id: rule.id, record: record.name, text: rule.text, rank: TODOS.indexOf(rule),
+        evidence: JSON.stringify(rule.uses.map(key => facts[key] ?? null))
+      });
     }
-    if (questions.some(question => hasRedaction(interview.answers[question.id]?.text || ''))) {
-      todos.push({ id: 'number', record: record.name, rank: TODOS.length, text: HIDDEN });
+    const hidden = questions.filter(question => hasRedaction(interview.answers[question.id]?.text || ''));
+    if (hidden.length) {
+      todos.push({
+        id: 'number', record: record.name, rank: TODOS.length, text: HIDDEN,
+        evidence: JSON.stringify(hidden.map(question => question.id))
+      });
     }
   }
   return { mismatches, todos };
@@ -125,6 +139,59 @@ export function checkInterview(interview) {
   const found = sheetOf(interview) === 'walk' ? { mismatches: [], todos: walkTodos(interview) } : auditFindings(interview);
   found.todos.sort((a, b) => a.rank - b.rank);
   return { ...found, unknowns: unknownsOf(interview) };
+}
+
+// ---- the action list: who looks at what. The person sets it after the check; the app never assigns anyone ----
+
+// Roles, not names. The department keys come first so that a department has its own suggested role.
+export const ROLES = {
+  pharmacy: 'Pharmacy lead', lab: 'Lab lead', records: 'Medical records lead', billing: 'Billing lead',
+  opd: 'OPD lead', it: 'IT', privacy: 'Privacy lead', admin: 'Hospital administrator'
+};
+export const STATUSES = { open: 'Open', checking: 'Checking', resolved: 'Resolved' };
+
+// Until someone chooses, the department's own lead is shown, and marked as only a suggestion.
+export const roleLabel = (interview, who) => ROLES[who] || ROLES[interview.department] + ' (suggested)';
+
+// One row for each pair of answers still to settle, each thing to look at, and each record with unknown answers.
+export function actionsFor(interview) {
+  const { mismatches, todos, unknowns } = checkInterview(interview);
+  const found = new Map();
+  const add = (key, type, record, text, evidence, law = false) => {
+    const row = found.get(key);
+    if (row) row.evidence += evidence; // the same warning from two answers is one action
+    else found.set(key, { key, type, record, text, evidence, law });
+  };
+  for (const item of mismatches.filter(entry => !entry.confirmed)) {
+    add('disagree:' + item.key, 'Answers do not agree', item.record, 'Settle which is right. ' + item.ask,
+      item.signature);
+  }
+  for (const item of todos) {
+    add(`check:${item.record}:${item.id}`, 'To check', item.record, item.text, item.evidence, item.id === 'h1-years');
+  }
+  const missing = new Map();
+  for (const item of unknowns) missing.set(item.record, [...(missing.get(item.record) || []), item.field]);
+  for (const [record, fields] of missing) {
+    add('find:' + record, 'Still unknown', record, 'Find out: ' + fields.join(', ') + '.', JSON.stringify(fields));
+  }
+  return [...found.values()].map(row => {
+    const set = interview.actions?.[row.key] || {};
+    return {
+      ...row,
+      who: Object.hasOwn(ROLES, set.who) ? set.who : '',
+      // A status was about the answers as they were then. If they have changed, it is open again.
+      status: set.evidence === row.evidence && Object.hasOwn(STATUSES, set.status) ? set.status : 'open',
+      due: set.due || '',
+      note: set.note || ''
+    };
+  });
+}
+
+// `field` is who, status, due or note. A long number typed into a note is hidden, as in an answer.
+export function setAction(interview, row, field, value) {
+  row[field] = field === 'note' ? redactIdentifiers(value).trim() : value;
+  const { who, status, due, note, evidence } = row;
+  interview.actions = { ...interview.actions, [row.key]: { who, status, due, note, evidence } };
 }
 
 export const TABLE_COLUMNS = [
@@ -181,6 +248,17 @@ const quoteCell = value => {
   return '"' + String(safe).replaceAll('"', '""') + '"';
 };
 const toCsv = rows => '﻿' + rows.map(row => row.map(quoteCell).join(',')).join('\r\n') + '\r\n';
+
+export function createActionCsv(interview) {
+  const rows = [['Hospital', 'Department', 'Record', 'Type', 'What to check', 'Who', 'Status', 'Check by', 'Note',
+    'Sheet', 'Register scope']];
+  for (const row of actionsFor(interview)) {
+    rows.push([interview.hospital, departments[interview.department], row.record, row.type, row.text,
+      roleLabel(interview, row.who), STATUSES[row.status], row.due, row.note, sheets[sheetOf(interview)].name,
+      draftScope]);
+  }
+  return toCsv(rows);
+}
 
 export function createCsv(interview) {
   const walk = sheetOf(interview) === 'walk';

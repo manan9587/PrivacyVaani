@@ -6,7 +6,10 @@ import {
 import {
   clean, commandIn, hasDone, interpret, isBare, pickedValues, startsWithNo, stripDone, yearsValue, ynDetail
 } from './voice.mjs';
-import { checkInterview, createCsv, mapFrom, recordTable, TABLE_COLUMNS } from './check.mjs';
+import {
+  actionsFor, checkInterview, createActionCsv, createCsv, mapFrom, recordTable, roleLabel, ROLES, setAction,
+  STATUSES, TABLE_COLUMNS
+} from './check.mjs';
 import { drawMap } from './map.mjs';
 import { browserCanListen, createEars, openVoiceWatch } from './ears.mjs';
 import { createMouth } from './mouth.mjs';
@@ -75,6 +78,7 @@ let voiceWatch;           // notices talking while Wispr Flow does the listening
 let watchRequest = 0;
 let movedOnAt = 0;
 let editing = false;      // 'register' or 'check' while one answer is being corrected from that screen
+let actionRows = [];      // the rows of the action list now on screen
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -115,8 +119,8 @@ function showStep() {
     'Make your choices below, then press the green Start interview button.',
     answering,
     'Read your answers. Press Edit on a wrong one. Then press the green “I’m done, check my answers” button.',
-    walk ? 'Read what to look at. Then press Download CSV or Print.'
-      : 'Where answers don’t agree, press Change or Both are right. Then press Download CSV or Print.'
+    walk ? 'Read the action list and say who will check, if you like. Then download or print.'
+      : 'Where answers don’t agree, press Change or Both are right. Then download or print.'
   ][at];
 }
 
@@ -923,6 +927,77 @@ function showRecordTable(table) {
     ...TABLE_COLUMNS.map(([key, title]) => tableRow([title, ...rows.map(row => row.cells[key])])));
 }
 
+// ---- the action list: who will look at each finding. Only on this screen, and never required ----
+
+function refreshActions() {
+  const resolved = actionRows.filter(row => row.status === 'resolved').length;
+  byId('action-count').textContent = resolved + ' of ' + actionRows.length + ' marked resolved.';
+  byId('action-print').replaceChildren(
+    tableRow(['Record', 'What to check', 'Who', 'Status', 'Check by', 'Note'], 6),
+    ...actionRows.map(row => tableRow([
+      row.record, row.text, roleLabel(interview, row.who), STATUSES[row.status], row.due, row.note
+    ])));
+}
+
+function actionLine(row) {
+  const line = element('li', '', 'action' + (row.law ? ' law' : ''));
+  const what = element('p');
+  what.append(element('strong', row.record + ': '), row.text);
+  const mark = () => line.classList.toggle('done', row.status === 'resolved');
+
+  // One labelled control that keeps its value as soon as it changes.
+  const field = (label, name, control, event) => {
+    control.value = row[name];
+    control.dataset.field = name;
+    control.setAttribute('aria-label', label + ' for ' + row.record + ': ' + row.text);
+    control.addEventListener(event, () => {
+      setAction(interview, row, name, control.value);
+      persist();
+      mark();
+      refreshActions();
+    });
+    const wrapper = element('label', label);
+    wrapper.append(control);
+    return wrapper;
+  };
+  const select = list => {
+    const control = element('select');
+    for (const [value, label] of list) control.append(new Option(label, value));
+    return control;
+  };
+  const input = type => {
+    const control = element('input');
+    control.type = type;
+    control.autocomplete = 'off';
+    return control;
+  };
+
+  const note = input('text');
+  note.maxLength = 300;
+  note.addEventListener('change', () => { note.value = row.note; }); // shows a number that was hidden
+  const more = element('details');
+  more.append(element('summary', 'Date or note'), field('Check by', 'due', input('date'), 'input'),
+    field('Note', 'note', note, 'input'));
+  more.open = Boolean(row.due || row.note);
+
+  const controls = element('div', '', 'action-controls no-print');
+  controls.append(
+    field('Who', 'who', select([['', roleLabel(interview, '')], ...Object.entries(ROLES)]), 'change'),
+    field('Status', 'status', select(Object.entries(STATUSES)), 'change'),
+    more);
+  line.append(what, controls);
+  mark();
+  return line;
+}
+
+function showActions() {
+  actionRows = actionsFor(interview);
+  byId('check-actions').replaceChildren(...(actionRows.length ? actionRows.map(actionLine)
+    : [element('li', 'Nothing from your answers.', 'check-empty')]));
+  for (const part of document.querySelectorAll('.action-extra')) part.hidden = !actionRows.length;
+  refreshActions();
+}
+
 function showCheck() {
   leaveInterview('check');
   const { mismatches, todos, unknowns } = checkInterview(interview);
@@ -937,11 +1012,7 @@ function showCheck() {
 
   byId('check-mismatches').replaceChildren(...(mismatches.length ? mismatches.map(mismatchCard)
     : [element('p', 'No two answers disagree.', 'check-empty')]));
-  byId('check-todos').replaceChildren(...(todos.length ? todos.map(item => {
-    const line = element('li', '', item.id === 'h1-years' ? 'law' : '');
-    line.append(element('strong', item.record + ': '), item.text);
-    return line;
-  }) : [element('li', 'Nothing from your answers.')]));
+  showActions();
   byId('check-unknown-box').hidden = !unknowns.length;
   byId('check-unknowns').replaceChildren(...unknowns.map(item => {
     const line = element('li', item.record + ' · ' + item.field + ' (' + item.why.toLowerCase() + ') ');
@@ -958,17 +1029,16 @@ function showCheck() {
   if (checkView.hidden) moveTo(checkView, byId('check-title'));
 }
 
-function downloadRegister() {
-  const blob = new Blob([createCsv(interview)], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
+function download(csv, name, message) {
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const file = document.createElement('a');
   file.href = url;
-  file.download = 'hospital-draft-register-' + interview.department + '.csv';
+  file.download = 'hospital-' + name + '-' + interview.department + '.csv';
   document.body.append(file);
   file.click();
   file.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  announce('Draft register CSV downloaded.');
+  announce(message);
 }
 
 // ---- setup and wiring ----
@@ -1080,7 +1150,10 @@ byId('check-home').addEventListener('click', showHome);
 byId('review-button').addEventListener('click', () => showRegister());
 byId('check-button').addEventListener('click', showCheck);
 byId('check-back').addEventListener('click', () => showRegister());
-byId('export-button').addEventListener('click', downloadRegister);
+byId('export-button').addEventListener('click',
+  () => download(createCsv(interview), 'draft-register', 'Draft record downloaded.'));
+byId('actions-button').addEventListener('click',
+  () => download(createActionCsv(interview), 'action-list', 'Action list downloaded.'));
 // An embedded preview, such as an editor's built in browser, ignores print() without a word.
 byId('print-button').addEventListener('click', () => {
   let opened = false;
