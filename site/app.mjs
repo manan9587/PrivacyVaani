@@ -4,7 +4,7 @@ import {
   recordAnswer, redactIdentifiers, registerFor, removeInterview, saveInterview, sheetOf, storageKey
 } from './model.mjs';
 import {
-  clean, commandIn, hasDone, interpret, isBare, pickedValues, startsWithNo, stripDone, yearsValue, ynDetail
+  clean, commandIn, hasDone, interpret, isBare, pickedValues, replaces, startsWithNo, stripDone, yearsValue, ynDetail
 } from './voice.mjs';
 import {
   actionsFor, checkInterview, createActionCsv, createCsv, mapFrom, recordTable, roleLabel, ROLES, setAction,
@@ -524,6 +524,8 @@ async function micFailed(message, resume) {
   if (speechService === 'server' && browserCanListen()) {
     speechService = 'browser';
     byId('speech-badge').textContent = 'Gemini unavailable. Using this browser’s speech recognition.';
+    byId('voice-notice').textContent = 'With the microphone on, your speech may be sent to your browser’s speech ' +
+      'provider. This app keeps no audio.';
     announce('Gemini speech is not available just now, so this browser’s speech recognition is used.');
     const mine = turn;
     if (await openMic() && mine === turn) {
@@ -599,6 +601,7 @@ function propose(answer) {
 
 async function confirmAnswer() {
   clearTimeout(confirmTimer);
+  if (paused) return setState('paused'); // a tapped value waits for Resume or Save
   if (!autoAdvance.checked) return setState('review');
   const mine = turn;
   if (inputMode !== 'mic' || !micOpen) return typedCountdown();
@@ -679,6 +682,7 @@ function correct(text) {
   if (current.type === 'text') return propose(answerFrom('answered', '', joined));
   if (current.type === 'yes-no') {
     const { value } = ynDetail(said);
+    if (!value && replaces(said)) return redo(); // "no no it is locked": ask again
     return propose(value ? answerFrom('answered', value, said) : { ...pending, text: joined });
   }
   // More about the same question: a new number replaces the old one; items add up unless it began with "no".
@@ -686,10 +690,11 @@ function correct(text) {
   if (current.type === 'years') value = yearsValue(said);
   else {
     const found = pickedValues(said, options[current.options]);
-    const keep = startsWithNo(said) ? [] : pending.value || [];
+    const keep = replaces(said) ? [] : pending.value || [];
     value = found.length ? options[current.options].map(item => item.id)
       .filter(id => found.includes(id) || keep.includes(id)) : null;
   }
+  if (value === null && replaces(said)) return redo(); // "no, not that": ask again
   propose(value === null ? { ...pending, text: joined } : answerFrom('answered', '', joined, value));
 }
 
@@ -845,7 +850,7 @@ function showMeta(list) {
   list.replaceChildren(...[
     ['Hospital', interview.hospital], ['Respondent', interview.respondent],
     ['Department', departments[interview.department]], ['Language', languages[interview.language].english],
-    ['Date', new Date(interview.updatedAt).toLocaleDateString('en-IN')]
+    ['Date', new Date(interview.createdAt).toLocaleDateString('en-IN')]
   ].map(([label, value]) => {
     const block = element('div');
     block.append(element('dt', label), element('dd', value));
@@ -1107,17 +1112,28 @@ setupForm.addEventListener('submit', async event => {
   delete data['setup-mode'];
   data.hospital = data.hospital.trim() || 'Demo Hospital';
   data.respondent = data.respondent.trim() || 'Demo respondent';
+  data.hospital = redactIdentifiers(data.hospital);
+  data.respondent = redactIdentifiers(data.respondent);
   try { localStorage.setItem('hospital-voice-language', data.language); } catch { /* only a convenience */ }
   await detection; // do not start before we know which speech service there is
   interview = newInterview(data);
   showQuestion(questionsFor(interview)[0], { intro: true });
 });
 
+// Only a choice the person made is kept, not the switch made when the microphone is refused.
+function rememberMode(mode) {
+  try { localStorage.setItem('hospital-voice-mode', mode); } catch { /* only a convenience */ }
+}
+
 for (const mode of ['mic', 'type']) {
-  byId('mode-' + mode + '-setup').addEventListener('change', () => chooseMode(mode));
+  byId('mode-' + mode + '-setup').addEventListener('change', () => {
+    chooseMode(mode);
+    rememberMode(mode);
+  });
   byId('mode-' + mode).addEventListener('click', async () => {
     halt();
     chooseMode(mode);
+    rememberMode(mode);
     announce('');
     if (mode === 'type') {
       closeMic();
@@ -1206,6 +1222,8 @@ window.addEventListener('storage', event => {
   if (event.key === storageKey && setup.hidden === false) updateSaved();
 });
 
-chooseMode('mic');
+chooseMode((() => {
+  try { return localStorage.getItem('hospital-voice-mode') === 'type' ? 'type' : 'mic'; } catch { return 'mic'; }
+})());
 const detection = detectSpeech();
 updateSaved();

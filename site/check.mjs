@@ -5,7 +5,7 @@ import { departments, languages, packVersion, records, sheets } from './pack.mjs
 import {
   draftScope, hasRedaction, questionsFor, redactIdentifiers, registerFor, sheetOf, valueText
 } from './model.mjs';
-import { periodsIn } from './voice.mjs';
+import { periodsIn, yearsValue } from './voice.mjs';
 
 // Two answers about one record that cannot easily both be true.
 const MISMATCHES = [
@@ -84,10 +84,12 @@ function walkTodos(interview) {
     if (hasRedaction(answer.text || '')) add(9, 'number', question, HIDDEN);
     if (answer.status !== 'answered') continue;
     if (question.id === 'H1') {
-      const periods = periodsIn(answer.text);
-      if (!periods.length) add(1, 'h1-none', question, 'No period was heard. Ask for the number of years.');
-      else if (periods.length > 1) add(1, 'h1-many', question, 'More than one period was said. Confirm which applies.');
-      else if (periods[0] < 3) add(0, 'h1-years', question, H1_RULE);
+      const value = yearsValue(answer.text);
+      if (periodsIn(answer.text).length > 1) {
+        add(1, 'h1-many', question, 'More than one period was said. Confirm which applies.');
+      } else if (value === null) {
+        add(1, 'h1-none', question, 'No clear period was heard. Ask for the number of years.');
+      } else if (value !== 'permanent' && value < 3) add(0, 'h1-years', question, H1_RULE);
     }
     if (question.id === 'H4' && answer.choice === 'yes') {
       add(2, 'phone', question, 'Prescriptions travel on WhatsApp. Check who still holds a copy.');
@@ -250,10 +252,11 @@ const quoteCell = value => {
 const toCsv = rows => '﻿' + rows.map(row => row.map(quoteCell).join(',')).join('\r\n') + '\r\n';
 
 export function createActionCsv(interview) {
-  const rows = [['Hospital', 'Department', 'Record', 'Type', 'What to check', 'Who', 'Status', 'Check by', 'Note',
-    'Sheet', 'Register scope']];
+  const rows = [['Hospital', 'Department', 'Interview date', 'Record', 'Type', 'What to check', 'Who', 'Status',
+    'Check by', 'Note', 'Sheet', 'Register scope']];
+  const date = new Date(interview.createdAt).toLocaleDateString('en-CA');
   for (const row of actionsFor(interview)) {
-    rows.push([interview.hospital, departments[interview.department], row.record, row.type, row.text,
+    rows.push([interview.hospital, departments[interview.department], date, row.record, row.type, row.text,
       roleLabel(interview, row.who), STATUSES[row.status], row.due, row.note, sheets[sheetOf(interview)].name,
       draftScope]);
   }
@@ -264,7 +267,8 @@ export function createCsv(interview) {
   const walk = sheetOf(interview) === 'walk';
   const who = [interview.hospital, interview.respondent, departments[interview.department],
     languages[interview.language].english];
-  const start = ['Hospital', 'Respondent', 'Department', 'Interview language'];
+  who.push(new Date(interview.createdAt).toLocaleDateString('en-CA')); // year-month-day
+  const start = ['Hospital', 'Respondent', 'Department', 'Interview language', 'Interview date'];
   const end = [packVersion + (walk ? ', Walk through' : ', Audit'), draftScope];
   const { mismatches, todos } = checkInterview(interview);
   const about = record => todos.filter(item => item.record === record).map(item => item.text).join(' | ');

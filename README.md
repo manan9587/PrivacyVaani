@@ -32,14 +32,16 @@ python server.py
 | **Audit** (selected first) | Short ones with a fixed value: yes or no, years, places, patient details | Finds answers that don't agree, an action list, a picture, the record |
 | **Walk through** | Open ones, answered in your own words | An action list and the answers |
 
-## Try it in two minutes
+## Try it
 
 1. Keep **English**, **Pharmacy** and **Audit**, choose **Microphone, hands free**, press **Start interview**.
-2. Answer aloud. Talk as long as you like: *"see, we are very careful, it stays in the cupboard and a scan goes to
-   the computer"* becomes **File or cupboard, Computer**.
-3. For the H1 register say the cupboard is **not** locked, and that **only named people** can open it.
-4. At the end look through **Your answers**, then press **I’m done, check my answers**. The two answers that don't
-   agree are shown side by side, with a picture of where each record goes.
+2. Answer aloud. Question 1 asks which patient details are in the register: say *"name and the medicines"*.
+   Question 2 asks where it is kept: talk as long as you like. *"See, we are very careful, it stays in the cupboard
+   and a scan goes to the computer"* becomes **File or cupboard, Computer**.
+3. At question 3 say it is **not** locked, and at question 4 that **only named people** can open it.
+4. There are 16 or more questions. Answer them, or press **Finish and review** after question 4. Look through
+   **Your answers**, then press **I’m done, check my answers**. The two answers that don't agree are shown
+   together, with a picture of where each record goes.
 5. In **Action list**, choose who will check an item and its status, then press **Download action list**.
 
 Everything to say, for both sheets, and ways to try to break it: [VOICE_TEST.md](VOICE_TEST.md).
@@ -68,8 +70,8 @@ If Gemini refuses a clip (a quota, for example) or cannot be reached, the app sw
 recognition and carries on.
 
 No AI model decides what an answer means. Words are turned into values by fixed lists in `site/voice.mjs` and
-`site/pack.mjs`, and the check compares those values. So it never invents an entry, and it misses wording that is
-not on the lists.
+`site/pack.mjs`, and the check compares those values. So it does not make up an entry, but it can miss or misread
+wording. That is why the value it took is shown, to be corrected, before and after the interview.
 
 To use Gemini, copy `.env.example` to `.env`, set `GEMINI_API_KEY`, and run `docker compose up --build` again.
 The screen says which speech service is in use, and says "key not set" when there is none.
@@ -124,6 +126,9 @@ It is a first check, not a complete one.
 
 - Nine kinds of record across five departments. It does not map everything a hospital holds.
 - The record shows what staff say. It cannot tell whether an answer is true.
+- Answering is by voice. Choosing the language, reviewing and the final check use clicks. While paused nothing
+  is heard, so Resume is a click.
+- A bare "no" said late, between two yes or no questions, is taken as the answer to the second one.
 - The action list is a note to yourselves. It sends no reminders and has no sign in, so anyone using that browser
   can change it.
 - Questions and spoken lines in Gujarati, Hindi, Marathi and Kannada were drafted with AI and then revised from

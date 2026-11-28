@@ -382,6 +382,54 @@ test('Walk through is not checked for mismatches, but keeps its warnings and its
   assert.equal(checkInterview(interview).todos[0].id, 'h1-many');
 });
 
+// ---- wording a strict reviewer found read the wrong way ----
+
+test('when the words could mean either thing it asks again, and never records the opposite', () => {
+  for (const said of ['We never leave it unlocked', 'It is never left open, it stays locked', 'no no it is locked']) {
+    assert.notEqual(ynDetail(said).value, 'no', said);
+  }
+  for (const said of ['No problem, it is always locked', 'No doubt, it is locked', 'It is locked', 'Of course', 'Sure',
+    'कोई दिक्कत नहीं, ताला रहता है', 'बिल्कुल', 'ચોક્કસ']) assert.equal(ynDetail(said).value, 'yes', said);
+  for (const said of ["It isn't locked", 'No, the cupboard stays open during the day']) {
+    assert.equal(ynDetail(said).value, 'no', said);
+  }
+  assert.equal(ynDetail('definitely not').value, 'no');
+  assert.equal(ynDetail('I am not sure').value, 'unsure');
+});
+
+test('years: compounds and short spans are read; dates, limits and denials are asked again', () => {
+  const read = [['twenty five years', 25], ['thirty five years', 35], ['forty years', 40], ['one and a half years', 1.5],
+    ['half a year', 0.5], ['पंद्रह साल', 15], ['બીસ', null], ['પચ્ચીસ વર્ષ', 25], ['कम से कम तीन साल', 3], ['90 days', 90 / 365],
+    ['6 weeks', 6 / 52]];
+  for (const [said, years] of read) assert.equal(yearsValue(said), years, said);
+  for (const said of ['from 2019', 'since 2019', 'not permanently', 'we do not keep it permanently',
+    'less than three years', 'not even three years', 'between 3 and 5 years', 'तीन साल से कम']) {
+    assert.equal(yearsValue(said), null, said);
+  }
+});
+
+test('what is denied, or is only the name of the record, is not recorded as a place or detail', () => {
+  for (const said of ['Neither on the phone nor on the computer, only in the cupboard',
+    'None of it is on the computer, it stays in the cupboard', "it isn't on the computer, it is in the cupboard"]) {
+    assert.deepEqual(pickedValues(said, options.places), ['file'], said);
+  }
+  assert.deepEqual(pickedValues('patient files are on the computer', options.places), ['computer']);
+  assert.deepEqual(pickedValues('claim papers are only on the computer', options.places), ['computer']);
+  assert.deepEqual(pickedValues('In the bill we write only the name and address', options.details), ['contact']);
+});
+
+test('many ways of saying "that is wrong", and numbers written with commas, dots or brackets are hidden', () => {
+  for (const said of ['nope', 'no no', 'no, that is wrong', 'that’s not right', 'that is wrong']) {
+    assert.ok(isBare(said, 'reject'), said);
+  }
+  for (const said of ['98765, 43210', '98765.43210', '98765 - 43210', '(98765) 43210', '1234, 5678, 9012',
+    '1234/5678/9012', 'ABCDE 1234 F']) assert.match(redactIdentifiers(said), /redacted/, said);
+  for (const said of ['2019 2020 2021', 'after 2019 I joined', 'kept 3 years from 2024']) {
+    assert.equal(redactIdentifiers(said), said);
+  }
+  assert.equal(stripDone('in the cupboard, that’s all'), 'in the cupboard');
+});
+
 // ---- the action list ----
 
 const rowFor = (interview, key) => actionsFor(interview).find(row => row.key === key);

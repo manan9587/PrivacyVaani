@@ -38,7 +38,9 @@ export function redactIdentifiers(value) {
   const hide = text => text
     .replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[a-z]{2,}/giu, '[email redacted]')
     .replace(/\b[A-Za-z]{5}\d{4}[A-Za-z]\b/g, '[PAN redacted]')
-    .replace(/(?:\+91[ -]?)?\d(?:[ -]?\d){8,}/g, run => {
+    .replace(/\b[A-Z]{5}[ -]\d{4}[ -]?[A-Z]\b/g, '[PAN redacted]') // spelled out: capitals only
+    .replace(/(?:\+91[ -]?)?\(?\d(?:[ ./,()-]{0,3}\d){8,}/g, run => {
+      if (run.match(/\d+/g).every(group => /^(19|20)\d\d$/.test(group))) return run; // a list of years
       const digits = run.replace(/\D/g, '').length;
       return digits === 10 || (run.startsWith('+91') && digits === 12) ? '[phone redacted]' : '[ID redacted]';
     });

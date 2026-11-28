@@ -187,7 +187,8 @@ dialog p { margin: 12px 0 0; line-height: 1.5; }
 .pick input { width: 1.1rem; height: 1.1rem; accent-color: var(--primary); }
 .notice { color: var(--muted); font-size: .93rem; line-height: 1.45; border-left: 3px solid var(--primary); padding-left: 11px; }
 .button.start { font-size: 1.15rem; min-height: 56px; padding: 14px 30px; }
-.speech-badge { display: inline-block; margin-left: 12px; color: var(--muted); font-size: .9rem; }
+.speech-badge { display: inline-block; margin: -12px 0 20px; border-radius: 100px; padding: 5px 12px; background: #ebe3d4; color: var(--ink); font-size: .9rem; font-weight: 650; }
+.speech-badge:empty { display: none; }
 .question-english { color: #bfcaf0; margin: -8px 0 14px; font-size: 1rem; }
 .question-english:empty { display: none; }
 .voice-state { font-size: 1.15rem; font-weight: 700; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; }
@@ -273,6 +274,7 @@ dialog p { margin: 12px 0 0; line-height: 1.5; }
   .record-card, .register-heading { border-color: #bbb; break-inside: avoid; padding: 12px; }
   .register-item { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .print-only { display: block; }
+  .map-key span::before { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .action { display: none; } /* the table below it prints instead of the controls */
   #action-print { font-size: .82rem; }
   #action-print td:nth-child(5) { white-space: nowrap; }

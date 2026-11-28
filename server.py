@@ -147,6 +147,16 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
+    timeout = 30  # seconds: an upload that never arrives is dropped
+
+    def path_only(self):
+        """The path without the query, or None for an address that cannot be read."""
+        try:
+            path = urllib.parse.urlparse(self.path).path
+        except ValueError:
+            return None
+        return None if "%00" in path or "\x00" in path else path
+
     def list_directory(self, path):
         self.send_error(404)
 
@@ -159,7 +169,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if urllib.parse.urlparse(self.path).path == "/api/status":
+        path = self.path_only()
+        if path is None:
+            return self.send_json(400, {"error": "bad address"})
+        if path == "/api/status":
             return self.send_json(200, {"stt": bool(API_KEY), "message": "ready" if API_KEY else "key not set"})
         return super().do_GET()
 
@@ -193,8 +206,7 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             return self.send_json(200, {"text": transcribe(audio, mime_type, language)})
         except urllib.error.HTTPError as error:
-            detail = error.read().decode("utf-8", "replace")[:300]
-            print(f"speech service {error.code}: {detail}", file=sys.stderr)
+            print(f"speech service {error.code}", file=sys.stderr)  # status only, never the reply
             return self.send_json(502, {"error": "speech service error", "status": error.code})
         except Exception as error:  # network trouble or an unexpected reply; never crash the app
             print(f"speech service unreachable: {type(error).__name__}", file=sys.stderr)
@@ -202,14 +214,23 @@ class Handler(SimpleHTTPRequestHandler):
 
     def log_request(self, code="-", size="-"):
         # Method, path without the query, and status. Never a body.
-        sys.stderr.write("%s %s %s\n" % (self.command, urllib.parse.urlparse(self.path).path, int(code)))
+        sys.stderr.write("%s %s %s\n" % (self.command, self.path_only() or "(bad address)", int(code)))
 
     def log_error(self, template, *args):
         pass  # log_request already records the status
 
 
+class Server(ThreadingHTTPServer):
+    # On Windows "reuse" lets a second copy start on a port already served, and requests go to either one.
+    allow_reuse_address = os.name != "nt"
+    request_queue_size = 64  # a browser opens many connections at once
+
+
 def main():
-    server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    try:
+        server = Server(("0.0.0.0", PORT), Handler)
+    except OSError:
+        sys.exit(f"Port {PORT} is already in use. Close the other copy, or set PORT to another number.")
     print(f"Hospital Voice Tool on http://localhost:{PORT}")
     print("Speech service: " + ("Gemini ready" if API_KEY else "key not set, using the browser's speech"))
     sys.stdout.flush()

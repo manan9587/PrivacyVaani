@@ -34,7 +34,11 @@ const BOTH = ['both', 'दोनों', 'બંને', 'दोन्ही', '
 WORDS.yes.push(...BOTH);
 // Words and phrases from the language review. A polite "no" also means "that is wrong".
 for (const [kind, list] of Object.entries(addedWords)) WORDS[kind] = [...new Set([...WORDS[kind], ...list])];
-WORDS.reject = [...new Set([...WORDS.reject, ...addedWords.no])];
+const DOUBLE_NO = ['no no', 'no no no', 'नहीं नहीं', 'ના ના', 'नाही नाही', 'ಇಲ್ಲ ಇಲ್ಲ'];
+WORDS.no.push(...DOUBLE_NO);
+WORDS.reject = [...new Set([...WORDS.reject, ...addedWords.no, ...DOUBLE_NO, 'nope', 'that is wrong', "that's wrong",
+  'thats wrong', 'no that is wrong', "no that's wrong", 'that is not right', "that's not right", 'not right',
+  'not correct', 'wrong answer'])];
 // Their yes and no phrases are matched whole: "जी नहीं" is a no, "हो ना" is a yes.
 const PHRASES = [...addedWords.yes.map(phrase => [phrase, 'yes']), ...addedWords.no.map(phrase => [phrase, 'no'])]
   .sort((a, b) => b[0].length - a[0].length);
@@ -56,7 +60,15 @@ const CORRECTING = /\b(sorry|i mean|actually|wait)\b/i;
 
 // "we do not" must not be read as "we do". "ಮಾತ್ರ ಅಲ್ಲ" is "not only", which denies nothing.
 const plainNot = text => text.replace(/\b(do|does|did)\s+not\b|\b(don|doesn|didn)['’]?t\b/gi, 'not')
+  .replace(/\b(isn|aren|wasn|weren|won)['’]?t\b/gi, 'not')
   .replace(/(ಮಾತ್ರ|ಅಷ್ಟೇ)\s+ಅಲ್ಲ(?=[\s,.;!?]|$)/g, ' ');
+// Set phrases with a "no" in them that deny nothing.
+const IDIOMS = /\bno (problem|doubt|worries|issue|issues)\b|कोई (दिक्कत|बात|समस्या) (नहीं|नही)|(કોઈ|કાંઈ) વાંધો (નહીં|નથી)|काही हरकत नाही|ತೊಂದರೆ ಇಲ್ಲ/gi;
+// Words that mean yes only while nothing in the sentence says no.
+const SURELY = /^(sure|of course|absolutely|definitely|बिल्कुल|बिलकुल|ज़रूर|जरूर|ચોક્કસ|नक्की|ಖಂಡಿತ)(?=[\s,.;।!?]|$)/i;
+const SAYS_LOCKED = /\b(it is|it's|it stays|it remains|stays|always)\s+(always\s+|kept\s+)?locked\b/i;
+// "never leave it unlocked" and "never left open" mean yes to a lock and no to the verb: ask again.
+const TURNED_ROUND = /\b(not|never)\b[^,.;]*\b(unlocked|left open|leave it open|leave it unlocked|keep it open)\b/i;
 const firstWord = text => text.toLowerCase().split(/[\s,.;:।!?]+/).filter(Boolean)[0] ?? '';
 
 const joined = text => String(text).replace(/[\u200c\u200d]/g, '');
@@ -87,7 +99,9 @@ export function ynDetail(text) {
   if (!said) return { value: null, conflict: false };
   const doubt = said.search(NOT_SURE);
   if (doubt >= 0 && doubt < 8) return { value: 'unsure', conflict: false };
-  const value = impolite(phrased(plainNot(said)));
+  const value = impolite(phrased(plainNot(said.replace(IDIOMS, ' ')))).replace(/^[\s,.;]+/, '').trim();
+  if (TURNED_ROUND.test(value)) return { value: null, conflict: true };
+  if (OPENS_NO.includes(firstWord(value)) && SAYS_LOCKED.test(value)) return { value: null, conflict: true };
   const yes = lastHit(value, WORDS.yes);
   const no = lastNo(value);
   const conflict = yes >= 0 && no >= 0;
@@ -102,13 +116,15 @@ export function ynDetail(text) {
   if (no >= 0) return { value: 'no', conflict: false };
   // A short sentence ending like "we send it" is a yes. A long story ending that way is not.
   if (yes >= 0 || (value.split(/\s+/).length <= 6 && YES_TAIL.test(value))) return { value: 'yes', conflict: false };
+  if (SURELY.test(value) || SAYS_LOCKED.test(value)) return { value: 'yes', conflict: false };
   return { value: null, conflict: false };
 }
 
 // True when the whole utterance is exactly one command. A command word inside a sentence is part of the answer.
 export function isBare(text, kind) {
-  const value = joined(clean(text)).toLowerCase().replace(/’/g, "'");
-  return !!value && WORDS[kind].some(word => joined(word).toLowerCase() === value);
+  const plain = word => joined(word).toLowerCase().replace(/’/g, "'").replace(/[\s,]+/g, ' ').trim();
+  const value = plain(clean(text));
+  return !!value && WORDS[kind].some(word => plain(word) === value);
 }
 
 export function commandIn(text) {
@@ -117,10 +133,14 @@ export function commandIn(text) {
 
 // "No, only the cupboard" replaces what was shown instead of adding to it.
 export const startsWithNo = text => WORDS.reject.includes(firstWord(String(text)));
+// Words that take the shown value back: "no ...", "not the cupboard, ...", "sorry, I meant ...".
+export const replaces = text => startsWithNo(text) || CORRECTING.test(String(text)) || /^not\b/i.test(String(text).trim()) ||
+  /\bi meant\b/i.test(String(text));
 
 const donePattern = () => '(^|' + BOUNDARY + ')(' + WORDS.done.map(escapeRe).join('|') + ')[\\s.।!]*$';
-export const hasDone = text => new RegExp(donePattern(), 'i').test(String(text));
-export const stripDone = text => String(text).replace(new RegExp('[\\s,.।]*' + donePattern(), 'i'), '').trim();
+const straight = text => String(text).replace(/’/g, "'"); // phones type a curly apostrophe
+export const hasDone = text => new RegExp(donePattern(), 'i').test(straight(text));
+export const stripDone = text => straight(text).replace(new RegExp('[\\s,.।]*' + donePattern(), 'i'), '').trim();
 
 export const asciiDigits = text => String(text)
   .replace(/[૦-૯]/g, d => d.charCodeAt(0) - 0x0AE6)
@@ -139,35 +159,52 @@ addWords('ಸೊನ್ನೆ ಒಂದು ಎರಡು ಮೂರು ನಾಲ್
 Object.assign(NUM, { पाँच: 5, दोन: 2, 'ek': 1, 'be': 2, 'tran': 3, 'teen': 3, 'char': 4, 'panch': 5,
   દોઢ: 1.5, અઢી: 2.5, डेढ़: 1.5, ढाई: 2.5, दीड: 1.5, अडीच: 2.5 });
 delete NUM.be; // "to be kept" is not "two"
+addWords('seventeen nineteen forty fifty sixty seventy eighty ninety', [17, 19, 40, 50, 60, 70, 80, 90]);
+addWords('तेरह चौदह पंद्रह पन्द्रह सोलह सत्रह अठारह बीस पच्चीस तीस चालीस पचास', [13, 14, 15, 15, 16, 17, 18, 20, 25, 30, 40, 50]);
+addWords('તેર ચૌદ પંદર સોળ સત્તર અઢાર વીસ પચ્ચીસ ત્રીસ ચાલીસ પચાસ', [13, 14, 15, 16, 17, 18, 20, 25, 30, 40, 50]);
+addWords('तेरा चौदा पंधरा सोळा सतरा अठरा वीस पंचवीस चाळीस पन्नास', [13, 14, 15, 16, 17, 18, 20, 25, 40, 50]);
+addWords('ಹದಿಮೂರು ಹದಿನಾಲ್ಕು ಹದಿನೈದು ಇಪ್ಪತ್ತು ಇಪ್ಪತ್ತೈದು ಮೂವತ್ತು', [13, 14, 15, 20, 25, 30]);
 
 const YEAR = '(?:years?|yrs?|વર્ષ|વરસ|साल|वर्ष|वर्षं|वर्षे|ವರ್ಷ)';
 const MONTH = '(?:months?|મહિના|महीने|महीना|महिने|महिना|ತಿಂಗಳು)';
+const WEEK = '(?:weeks?|हफ़्ते|हफ्ते|सप्ताह|અઠવાડિયા|आठवडे|ವಾರ)';
+const DAY = '(?:days?|दिन|દિવસ|दिवस|ದಿನ)';
+// A limit or a span is not a number of years: ask for the number.
+const NOT_A_PERIOD = /\b(less than|fewer than|not even|under|below|up ?to)\s+\d|\bbetween\s+\d+\s+(and|to)\s+\d|(?<!कम )से कम|થી ઓછ|पेक्षा कमी|ಕ್ಕಿಂತ ಕಡಿಮೆ/i;
+const NOT_FOREVER = /\b(not|never)\b[^,.;]*(permanent|forever|life ?long)/i;
 const RANGE = new RegExp('\\d+\\s*(?:-|to|or|થી|કે|से|या|ते|किंवा)\\s*\\d+\\s*(?:' + YEAR + '|' + MONTH + ')', 'i');
 const FOREVER = /forever|permanent|life ?long|never (delete|destroy|throw)|always keep|કાયમ|हमेशा|कायम|ಶಾಶ್ವತ|ಯಾವಾಗಲೂ ಇಡ/i;
 
-const numbered = text => asciiDigits(text).toLowerCase().replace(/\ba year\b/g, '1 year').split(/\s+/).map(word => {
-  const bare = word.replace(/[.,;:!?।]+$/, '');
-  return Object.hasOwn(NUM, bare) ? String(NUM[bare]) : word;
-}).join(' ');
+const numbered = text => asciiDigits(text).toLowerCase()
+  .replace(/\bhalf (a|an) year\b/g, '6 months').replace(/\ba year and a half\b/g, '18 months')
+  .replace(/\ba year\b/g, '1 year').replace(/(?<=ty)-(?=[a-z])/g, ' ').split(/\s+/).map(word => {
+    const bare = word.replace(/[.,;:!?।]+$/, '');
+    return Object.hasOwn(NUM, bare) ? String(NUM[bare]) + word.slice(bare.length) : word;
+  }).join(' ')
+  .replace(/\b([2-9]0) ([1-9])(?![\d.])/g, (all, tens, one) => String(Number(tens) + Number(one))) // "twenty five"
+  .replace(/\b(\d+) and (a )?half\b/g, (all, whole) => String(Number(whole) + 0.5))
+  .replace(/\bnot \d+(\.\d+)?( years?)?/g, ' '); // "not three, five"
 
 // Every different period named, in years. "Five years, now one year" gives two, so the app asks which.
 export function periodsIn(text) {
   const words = numbered(text);
   const found = [...words.matchAll(new RegExp('(\\d+(?:\\.\\d+)?)\\s*-?\\s*' + YEAR, 'gi'))].map(m => Number(m[1]));
-  for (const match of words.matchAll(new RegExp('(\\d+)\\s*-?\\s*' + MONTH, 'gi'))) found.push(Number(match[1]) / 12);
+  for (const [unit, per] of [[MONTH, 12], [WEEK, 52], [DAY, 365]]) {
+    for (const match of words.matchAll(new RegExp('(\\d+)\\s*-?\\s*' + unit, 'gi'))) found.push(Number(match[1]) / per);
+  }
   return [...new Set(found)];
 }
 
 // The answer to "how many years": one period, a bare number, or "permanent". Null means ask again.
 export function yearsValue(text) {
   const words = numbered(text);
-  if (RANGE.test(words)) return null;
+  if (RANGE.test(words) || NOT_A_PERIOD.test(words)) return null;
   const periods = periodsIn(text);
   if (periods.length) return periods.length === 1 ? periods[0] : null;
   const parts = words.split(/\s+/).map(word => word.replace(/[.,;:!?।]+$/, '')).filter(Boolean);
-  const numbers = parts.filter(word => /^\d+(\.\d+)?$/.test(word));
-  if (parts.length <= 3 && numbers.length === 1) return Number(numbers[0]);
-  return FOREVER.test(text) ? 'permanent' : null;
+  const numbers = parts.filter(word => /^\d+(\.\d+)?$/.test(word) && Number(word) < 150); // 2019 is a year, not a period
+  if (parts.length <= 3 && numbers.length === 1 && !/\b(from|since)\b/i.test(words)) return Number(numbers[0]);
+  return FOREVER.test(text) && !NOT_FOREVER.test(plainNot(text)) ? 'permanent' : null;
 }
 
 // Latin forms need a word boundary on both sides. Indic forms may carry an ending, so only the start is checked.
@@ -199,7 +236,7 @@ function namedIn(part, choices) {
   return found;
 }
 
-const NEGATIONS = ['no', 'not', 'never', 'nothing', 'without', 'dont', 'નથી', 'નહીં', 'નહિ', 'नहीं', 'नही', 'नाही', 'ಇಲ್ಲ'];
+const NEGATIONS = ['no', 'not', 'never', 'nothing', 'without', 'dont', 'neither', 'nor', 'none', 'નથી', 'નહીં', 'નહિ', 'नहीं', 'नही', 'नाही', 'ಇಲ್ಲ'];
 const JOINTS = /[,.;।!?]|\s(?:and|but|then|અને|પણ|और|लेकिन|आणि|पण|ಮತ್ತು)\s/i;
 
 // Every listed value named in a part of the answer that does not say "not". The rest of a story is skipped.
@@ -207,6 +244,8 @@ export function pickedValues(text, choices) {
   const parts = plainNot(joined(text))
     .replace(/\bnot only\b/gi, 'also')
     .replace(/\boutside (lab|test)s?( reports?)?/gi, ' ') // the name of a record, not a place
+    .replace(/\b(patient|case|claim)s?\s+(case\s+)?(files?|papers?)\b/gi, ' ') // so is this
+    .replace(/\b(in|on) the bills?\b/gi, ' ')
     .split(JOINTS)
     .filter(part => !NEGATIONS.some(word => hasForm(part, word)) && !part.match(NO_SUFFIX));
   const found = new Set(parts.flatMap(part => [...namedIn(part, choices)]));
