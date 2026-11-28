@@ -118,9 +118,9 @@ function showStep() {
     : 'Listen to the question, start Wispr Flow (or type), give the answer and stop. It moves on by itself.';
   const walk = interview && sheetOf(interview) === 'walk';
   byId('step-hint').textContent = [
-    'Make your choices below, then press the green Start interview button.',
+    'Make your choices below, then press the Start interview button.',
     answering,
-    'Read your answers. Press Edit on a wrong one. Then press the green “I’m done, check my answers” button.',
+    'Read your answers. Press Edit on a wrong one. Then press the “I’m done, check my answers” button.',
     walk ? 'Read the action list and say who will check, if you like. Then download or print.'
       : 'Where answers don’t agree, press Change or Both are right. Then download or print.'
   ][at];
