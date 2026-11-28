@@ -30,7 +30,7 @@ export const WORDS = {
   filler: ['um', 'umm', 'uh', 'ah', 'hmm', 'hm', 'અં', 'હં', 'हम्म', 'अं']
 };
 // "both" answers questions that offer two ways, such as destroyed or deleted.
-const BOTH = ['both', 'दोनों', 'બંને', 'दोन्ही'];
+const BOTH = ['both', 'दोनों', 'બંને', 'दोन्ही', 'ಎರಡೂ'];
 WORDS.yes.push(...BOTH);
 // Words and phrases from the language review. A polite "no" also means "that is wrong".
 for (const [kind, list] of Object.entries(addedWords)) WORDS[kind] = [...new Set([...WORDS[kind], ...list])];
@@ -54,10 +54,12 @@ const OPENS_NO = ['no', 'nope', 'never', 'na', 'naa', 'nahi', 'nahin', 'ના',
   'ಇಲ್ಲ', 'ಬೇಡ'];
 const CORRECTING = /\b(sorry|i mean|actually|wait)\b/i;
 
-// "we do not" must not be read as "we do".
-const plainNot = text => text.replace(/\b(do|does|did)\s+not\b|\b(don|doesn|didn)['’]?t\b/gi, 'not');
+// "we do not" must not be read as "we do". "ಮಾತ್ರ ಅಲ್ಲ" is "not only", which denies nothing.
+const plainNot = text => text.replace(/\b(do|does|did)\s+not\b|\b(don|doesn|didn)['’]?t\b/gi, 'not')
+  .replace(/(ಮಾತ್ರ|ಅಷ್ಟೇ)\s+ಅಲ್ಲ(?=[\s,.;!?]|$)/g, ' ');
 const firstWord = text => text.toLowerCase().split(/[\s,.;:।!?]+/).filter(Boolean)[0] ?? '';
 
+const joined = text => String(text).replace(/[\u200c\u200d]/g, '');
 const wordRe = (list, flags) => new RegExp('(^|' + BOUNDARY + ')(' + list.map(escapeRe).join('|') + ')(?=' + BOUNDARY + '|$)', flags);
 const lastHit = (text, list) => {
   let at = -1;
@@ -105,8 +107,8 @@ export function ynDetail(text) {
 
 // True when the whole utterance is exactly one command. A command word inside a sentence is part of the answer.
 export function isBare(text, kind) {
-  const value = clean(text).toLowerCase().replace(/’/g, "'");
-  return !!value && WORDS[kind].some(word => word.toLowerCase() === value);
+  const value = joined(clean(text)).toLowerCase().replace(/’/g, "'");
+  return !!value && WORDS[kind].some(word => joined(word).toLowerCase() === value);
 }
 
 export function commandIn(text) {
@@ -141,7 +143,7 @@ delete NUM.be; // "to be kept" is not "two"
 const YEAR = '(?:years?|yrs?|વર્ષ|વરસ|साल|वर्ष|वर्षं|वर्षे|ವರ್ಷ)';
 const MONTH = '(?:months?|મહિના|महीने|महीना|महिने|महिना|ತಿಂಗಳು)';
 const RANGE = new RegExp('\\d+\\s*(?:-|to|or|થી|કે|से|या|ते|किंवा)\\s*\\d+\\s*(?:' + YEAR + '|' + MONTH + ')', 'i');
-const FOREVER = /forever|permanent|life ?long|never (delete|destroy|throw)|always keep|કાયમ|हमेशा|कायम|ಶಾಶ್ವತ/i;
+const FOREVER = /forever|permanent|life ?long|never (delete|destroy|throw)|always keep|કાયમ|हमेशा|कायम|ಶಾಶ್ವತ|ಯಾವಾಗಲೂ ಇಡ/i;
 
 const numbered = text => asciiDigits(text).toLowerCase().replace(/\ba year\b/g, '1 year').split(/\s+/).map(word => {
   const bare = word.replace(/[.,;:!?।]+$/, '');
@@ -184,7 +186,7 @@ export const hasForm = (text, form) => findForm(text, form) >= 0;
 
 // The longest name wins, so that "drug name" is medical and not also the patient's name.
 function namedIn(part, choices) {
-  const forms = choices.flatMap(choice => choice.forms.map(form => [form, choice.id]))
+  const forms = choices.flatMap(choice => choice.forms.map(form => [joined(form), choice.id]))
     .sort((a, b) => b[0].length - a[0].length);
   const found = new Set();
   let rest = part;
@@ -202,7 +204,7 @@ const JOINTS = /[,.;।!?]|\s(?:and|but|then|અને|પણ|और|लेक�
 
 // Every listed value named in a part of the answer that does not say "not". The rest of a story is skipped.
 export function pickedValues(text, choices) {
-  const parts = plainNot(String(text))
+  const parts = plainNot(joined(text))
     .replace(/\bnot only\b/gi, 'also')
     .replace(/\boutside (lab|test)s?( reports?)?/gi, ' ') // the name of a record, not a place
     .split(JOINTS)

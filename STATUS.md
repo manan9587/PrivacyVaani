@@ -17,15 +17,17 @@ and what to say when testing is in [VOICE_TEST.md](VOICE_TEST.md).
 | Speech | Gemini when a key is set; the browser's own speech otherwise, or if Gemini refuses; Wispr Flow or typing always |
 | Recorded question audio | English and Gujarati: all. Hindi: Audit, and Walk through for pharmacy and lab. Kannada: Walk through |
 | Packaging | `docker compose up` with no key; a GitHub check starts it on a clean machine |
-| Automated checks | 31 checks pass; whole interviews run in a browser with typed and stand in microphone answers |
+| Automated checks | 33 checks pass; whole interviews run in a browser with typed and stand in microphone answers |
 
 ## Not done or not tested
 
 * The new version has **not been tried with a person's voice**.
 * No recording yet for Marathi, Kannada Audit, or Hindi Walk through for records, billing and OPD (daily limit of the
   free voice service). The browser's own voice is used instead, where the device has one for that language.
-* Kannada wording is not reviewed, and the start screen says so. Gujarati, Hindi and Marathi were reviewed. One
-  Walk through question (WhatsApp) keeps the earlier wording, because the suggested one asked two things.
+* Kannada review sheet is back and applied. Its "wording not reviewed" label stays until it is confirmed that a
+  person who reads Kannada checked it. In all four languages the Walk through WhatsApp question keeps the earlier
+  wording, because the suggested ones asked two things; in Kannada the Audit WhatsApp question does too, because
+  "do you send" would miss what comes in.
 * Live link, demo video and pitch deck.
 * Starting it from a fresh GitHub download by a second person.
 

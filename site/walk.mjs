@@ -22,7 +22,7 @@ export const walkPack = [
       'H1 register રાખવાનાં વર્ષો ક્યારથી ગણો છો?',
       'H1 register रखने के ये साल कब से गिनते हैं?',
       'H1 register ठेवायची ही वर्षं कधीपासून मोजता?',
-      'H1 register‌ಗೆ ಆ ಅವಧಿಯನ್ನು ಯಾವಾಗಿನಿಂದ ಎಣಿಸುತ್ತೀರಿ?'
+      'H1 register ಇಡಬೇಕಾದ ವರ್ಷಗಳ ಲೆಕ್ಕ ಯಾವ ದಿನದಿಂದ ಶುರುವಾಗುತ್ತೆ?'
     ) }
   ] }),
   question('H2', 'pharmacy', 'Schedule H1 register', 'Storage and access', 'text', localized(
@@ -30,14 +30,14 @@ export const walkPack = [
     'H1 register ક્યાં રાખો છો અને એ ખોલવાની પરવાનગી કોને છે?',
     'H1 register कहाँ रखते हैं और इसे कौन खोल सकता है?',
     'H1 register कुठे ठेवता आणि ते उघडायची परवानगी कोणाला आहे?',
-    'H1 register ಎಲ್ಲಿಡುತ್ತೀರಿ ಮತ್ತು ಯಾರು ನೋಡಬಹುದು?'
+    'H1 register ಎಲ್ಲಿಡ್ತೀರಿ, ಅದನ್ನು ತೆರೆಯಲು ಯಾರಿಗೆ ಅನುಮತಿ ಇದೆ ಅಂತ ಹೇಳ್ತೀರಾ?'
   )),
   question('H3', 'pharmacy', 'Prescriptions', 'Copies and locations', 'text', localized(
     'After dispensing, where do the paper and digital copies of the prescription go?',
     'દવા આપ્યા પછી prescriptionની કાગળની કોપી ક્યાં જાય છે? અને digital copy ક્યાં જાય છે?',
     'दवा देने के बाद prescription की काग़ज़ वाली कॉपी कहाँ जाती है? और digital copy कहाँ जाती है?',
     'औषध दिल्यावर prescription ची कागदी प्रत कुठे जाते? आणि digital copy कुठे जाते?',
-    'ಔಷಧ ಕೊಟ್ಟ ಮೇಲೆ prescription‌ನ ಕಾಗದದ ಮತ್ತು digital copy ಎಲ್ಲಿಗೆ ಹೋಗುತ್ತವೆ?'
+    'ಔಷಧ ಕೊಟ್ಟ ಮೇಲೆ prescriptionನ ಪೇಪರ್ ಕಾಪಿ ಮತ್ತು digital copy ಎಲ್ಲಿಗೆ ಹೋಗುತ್ತವೆ?'
   )),
   question('H4', 'pharmacy', 'Prescriptions', 'WhatsApp use', 'yes-no', localized(
     'Do prescriptions come in or go out on WhatsApp?',
@@ -50,21 +50,21 @@ export const walkPack = [
     'કોનો ફોન કે group વાપરો છો અને copy કોણ જોઈ શકે?',
     'किसका फ़ोन या group इस्तेमाल होता है और copy कौन देख सकता है?',
     'कोणाचा फोन किंवा group वापरता आणि copy कोण पाहू शकतं?',
-    'ಯಾರ ಫೋನ್ ಅಥವಾ group ಬಳಸುತ್ತೀರಿ ಮತ್ತು copy ಯಾರು ನೋಡಬಹುದು?'
+    'ಇದಕ್ಕೆ ಯಾರ ಫೋನ್ ಅಥವಾ ಯಾವ group ಬಳಸುತ್ತೀರಿ, ಆ copy ಯಾರಿಗೆ ನೋಡಲು ಸಿಗುತ್ತೆ ಅಂತ ಹೇಳ್ತೀರಾ?'
   ))),
   question('H5', 'lab', 'Lab reports', 'Storage and access', 'text', localized(
     'Where are lab reports saved, and who can open them?',
     'lab report ક્યાં save કરો છો અને એ કોણ ખોલી શકે છે?',
     'lab report कहाँ save करते हैं और उसे कौन खोल सकता है?',
     'lab report कुठे save करता आणि तो कोणाला उघडता येतो?',
-    'Lab report ಎಲ್ಲಿ save ಮಾಡುತ್ತೀರಿ ಮತ್ತು ಯಾರು ನೋಡಬಹುದು?'
+    'lab report ಎಲ್ಲಿ save ಮಾಡ್ತೀರಿ, ಅದನ್ನು ಯಾರು ತೆರೆಯಬಹುದು ಅಂತ ಹೇಳ್ತೀರಾ?'
   )),
   question('H6', 'lab', 'Lab reports', 'Report delivery and copies', 'text', localized(
     'How do patients get their report, and where does a copy stay?',
     'દર્દીને report કેવી રીતે મળે છે અને એની copy ક્યાં રહે છે?',
     'मरीज़ को report कैसे मिलती है, और उसकी copy कहाँ रहती है?',
     'रुग्णाला report कसा मिळतो आणि त्याची copy कुठे राहते?',
-    'ರೋಗಿಗೆ report ಹೇಗೆ ಸಿಗುತ್ತದೆ ಮತ್ತು ಅದರ copy ಎಲ್ಲಿ ಉಳಿಯುತ್ತದೆ?'
+    'ರೋಗಿಗೆ report ಹೇಗೆ ಸಿಗುತ್ತೆ, ಅದರ copy ಎಲ್ಲಿ ಉಳಿಯುತ್ತೆ ಅಂತ ಹೇಳ್ತೀರಾ?'
   )),
   question('H7', 'lab', 'Outsourced tests and reports', 'Outside lab', 'yes-no', localized(
     'Do you send any tests to an outside lab?',
@@ -77,21 +77,21 @@ export const walkPack = [
     'કઈ labમાં મોકલો છો અને test સાથે દર્દીની કઈ વિગતો આપો છો?',
     'किस lab में भेजते हैं और test के साथ मरीज़ की कौन-सी जानकारी जाती है?',
     'कोणत्या lab मध्ये पाठवता आणि test सोबत रुग्णाची कोणती माहिती देता?',
-    'ಯಾವ lab‌ಗೆ ಕಳುಹಿಸುತ್ತೀರಿ ಮತ್ತು test ಜೊತೆಗೆ ರೋಗಿಯ ಯಾವ ಮಾಹಿತಿ ಹೋಗುತ್ತದೆ?'
+    'ಯಾವ labಗೆ ಕಳಿಸ್ತೀರಿ, test ಜೊತೆಗೆ ರೋಗಿಯ ಯಾವ ವಿವರಗಳನ್ನು ಕಳಿಸ್ತೀರಿ ಅಂತ ಹೇಳ್ತೀರಾ?'
   ))),
   question('H8', 'records', 'Patient case files and discharge summaries', 'Copies, storage and access', 'text', localized(
     'After discharge, where are the patient file and discharge summary kept, and who can see them?',
     'Discharge પછી patient file અને discharge summary ક્યાં રાખો છો અને કોણ જોઈ શકે?',
     'Discharge के बाद patient file और discharge summary कहाँ रहती हैं और कौन देख सकता है?',
     'Discharge नंतर patient file आणि discharge summary कुठे ठेवता आणि कोण पाहू शकतं?',
-    'Discharge ಆದ ಮೇಲೆ patient file ಮತ್ತು discharge summary ಎಲ್ಲಿಡುತ್ತೀರಿ ಮತ್ತು ಯಾರು ನೋಡಬಹುದು?'
+    'Discharge ಆದ ಮೇಲೆ patient file ಮತ್ತು discharge summary ಎಲ್ಲಿರುತ್ತವೆ, ಅವನ್ನು ಯಾರು ನೋಡಬಹುದು ಅಂತ ಹೇಳ್ತೀರಾ?'
   )),
   question('H9', 'records', 'Patient case files and discharge summaries', 'Retention and disposal', 'text', localized(
     'How long do you keep patient files, from when, and what happens after that?',
     'Patient file કેટલો સમય રાખો છો, ક્યારથી ગણો છો અને પછી તેનું શું કરો છો?',
     'Patient file कितने समय तक रखते हैं, कब से गिनते हैं और उसके बाद क्या करते हैं?',
     'Patient file किती काळ ठेवता, कधीपासून मोजता आणि मग तिचं काय करता?',
-    'Patient file ಎಷ್ಟು ಕಾಲ ಇಡುತ್ತೀರಿ, ಯಾವಾಗಿನಿಂದ ಎಣಿಸುತ್ತೀರಿ ಮತ್ತು ಆಮೇಲೆ ಏನು ಮಾಡುತ್ತೀರಿ?'
+    'Patient file ಎಷ್ಟು ಸಮಯ ಇಡ್ತೀರಿ, ಆ ಲೆಕ್ಕ ಯಾವಾಗ ಶುರುವಾಗುತ್ತೆ, ಆಮೇಲೆ ಫೈಲನ್ನು ಏನು ಮಾಡ್ತೀರಿ ಅಂತ ಹೇಳ್ತೀರಾ?'
   )),
   question('H10', 'records', 'Patient case files and discharge summaries', 'Off-site storage or vendor', 'yes-no', localized(
     'Do any patient files or backups stay outside the hospital or with a vendor?',
@@ -104,7 +104,7 @@ export const walkPack = [
     'એ ક્યાં અને કોની પાસે રહે છે, અને પાછાં કોણ મંગાવી શકે?',
     'ये कहाँ और किसके पास रहते हैं, और इन्हें वापस कौन मँगा सकता है?',
     'ते कुठे आणि कोणाकडे असतात, आणि परत कोण मागवू शकतं?',
-    'ಅವು ಎಲ್ಲಿ, ಯಾರ ಬಳಿ ಇರುತ್ತವೆ ಮತ್ತು ಯಾರು ವಾಪಸ್ ತರಿಸಬಹುದು?'
+    'ಅವುಗಳನ್ನು ಎಲ್ಲಿ ಇಡ್ತಾರೆ, ಯಾರ ಹತ್ತಿರ ಇರುತ್ತವೆ, ಯಾರು ವಾಪಸ್ ತರಿಸಿಕೊಳ್ಳಬಹುದು ಅಂತ ಹೇಳ್ತೀರಾ?'
   ))),
   question('H11', 'billing', 'Billing and payment records', 'Data collected and purpose', 'text', localized(
     'What patient details do you take to make the bill?',
@@ -124,14 +124,14 @@ export const walkPack = [
     'કયા documents કોને અને કેવી રીતે મોકલો છો?',
     'कौन-से documents किसे और कैसे भेजते हैं?',
     'कोणती कागदपत्रं कोणाला पाठवता? ती कशी पाठवता?',
-    'ಯಾವ documents ಅನ್ನು ಯಾರಿಗೆ ಮತ್ತು ಹೇಗೆ ಕಳುಹಿಸುತ್ತೀರಿ?'
+    'ಯಾವ documents ಯಾರಿಗೆ ಹೇಗೆ ಕಳಿಸ್ತೀರಿ?'
   ))),
   question('H13', 'billing', 'Insurance / TPA claim records', 'Copies, access and retention', 'text', localized(
     'Where do claim copies stay, who can see them, and for how long?',
     'Claimની copy ક્યાં રહે છે, કોણ જોઈ શકે અને કેટલો સમય રાખો છો?',
     'Claim की copy कहाँ रहती है, कौन देख सकता है, और कितने समय तक रखते हैं?',
     'Claim ची copy कुठे ठेवता, कोण पाहू शकतं आणि किती काळ ठेवता?',
-    'Claim copy ಎಲ್ಲಿರುತ್ತದೆ, ಯಾರು ನೋಡಬಹುದು ಮತ್ತು ಎಷ್ಟು ಕಾಲ ಇಡುತ್ತೀರಿ?'
+    'Claim copy ಎಲ್ಲಿಡ್ತೀರಿ, ಅದನ್ನು ಯಾರು ನೋಡಬಹುದು, ಎಷ್ಟು ಸಮಯ ಇಡ್ತೀರಿ ಅಂತ ಹೇಳ್ತೀರಾ?'
   )),
   question('H14', 'opd', 'OPD registration and nursing notes', 'Data collected and storage', 'text', localized(
     'What patient details do you write at OPD registration, and where?',
@@ -158,6 +158,6 @@ export const walkPack = [
     'એને શેની સાથે link કરો છો અને એ record કોણ જોઈ શકે?',
     'ABHA नंबर को किससे link करते हैं? फिर उस record को कौन देख सकता है?',
     'तो कशाशी link करता आणि जोडलेला record कोण पाहू शकतं?',
-    'ಅದನ್ನು ಯಾವುದಕ್ಕೆ link ಮಾಡುತ್ತೀರಿ ಮತ್ತು ಆ record ಯಾರು ನೋಡಬಹುದು?'
+    'ABHA ನಂಬರನ್ನು ಯಾವುದಕ್ಕೆ link ಮಾಡ್ತೀರಿ, ಹಾಗೆ link ಮಾಡಿದ record ಅನ್ನು ಯಾರು ನೋಡಬಹುದು ಅಂತ ಹೇಳ್ತೀರಾ?'
   )))
 ];

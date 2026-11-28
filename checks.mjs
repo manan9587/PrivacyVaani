@@ -4,7 +4,9 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
-import { departments, languages, options, pack, records, spokenLines } from './site/pack.mjs';
+import {
+  answerLabels, departments, languages, options, pack, records, spokenLines, unitLabels, voiceHelp
+} from './site/pack.mjs';
 import { walkPack } from './site/walk.mjs';
 import {
   newInterview, progressOf, questionsFor, readInterviews, recordAnswer, redactIdentifiers, registerFor, saveInterview
@@ -141,6 +143,32 @@ test('the longest name wins, and the added words are picked up', () => {
   assert.deepEqual(commandIn('अगला सवाल'), 'skip');
   assert.ok(hasDone('अलमारी में रखते हैं, बस इतना ही'));
   assert.equal(stripDone('अलमारी में रखते हैं, बस इतना ही'), 'अलमारी में रखते हैं');
+});
+
+test('every word the app shows or asks for is understood when said back, in all five languages', () => {
+  for (const lang of Object.keys(languages)) {
+    const [yes, no, unsure, skip] = answerLabels[lang];
+    assert.deepEqual([ynDetail(yes).value, ynDetail(no).value, ynDetail(unsure).value, commandIn(skip)],
+      ['yes', 'no', 'unsure', 'skip'], lang);
+    for (const [set, choices] of Object.entries(options)) {
+      for (const choice of choices) assert.deepEqual(pickedValues(choice.label[lang], choices), [choice.id], choice.label[lang]);
+      const offered = pickedValues(spokenLines(lang)['say-' + set], choices);
+      assert.deepEqual(offered, choices.map(choice => choice.id), 'offered again, ' + lang + ' ' + set);
+    }
+    assert.equal(yearsValue('3 ' + unitLabels.years[lang]), 3, lang);
+    assert.equal(yearsValue(unitLabels.permanent[lang]), 'permanent', lang);
+    for (const [, word] of voiceHelp[lang].matchAll(/“([^”]+)”/g)) {
+      assert.ok(commandIn(word) || isBare(word, 'reject'), lang + ' ' + word);
+    }
+  }
+});
+
+test('"not only" denies nothing, and an invisible joiner does not hide a word', () => {
+  assert.equal(ynDetail('ಬರೀ ಬೀಗ ಮಾತ್ರ ಅಲ್ಲ, password ಕೂಡ ಇದೆ').value, 'yes');
+  assert.equal(ynDetail('ಅಲ್ಲ').value, 'no');
+  assert.equal(ynDetail('ನನಗೆ ಗೊತ್ತಿಲ್ಲ').value, 'unsure');
+  assert.deepEqual(pickedValues('ಲ್ಯಾಪ್ಟಾಪ್', options.places), ['computer']);
+  assert.deepEqual(pickedValues('ಲ್ಯಾಪ್‌ಟಾಪ್', options.places), ['computer']);
 });
 
 test('years: exactly one period, otherwise ask again', () => {
