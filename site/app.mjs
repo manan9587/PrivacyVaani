@@ -38,6 +38,8 @@ const QUIET_AFTER_TALK_MS = 5000;  // after talking stops, time for Wispr Flow t
 const LONGEST_HOLD_MS = 20000;     // a noisy room must not hold the interview for ever
 const LATE_NO_MS = 15000;          // a "no" this soon after moving on means the answer just saved
 const YEAR_CHOICES = ['1', '2', '3', '5', '10', 'permanent'];
+// Follow-ups appear only after some answers, so the count is of main questions and says so.
+const countText = (handled, starters) => `${handled} of ${starters} main questions answered, plus follow ups`;
 const STATE_TEXT = {
   speaking: 'Asking…',
   listening: 'Listening. Speak now.',
@@ -157,19 +159,16 @@ function persist() {
 
 async function detectSpeech() {
   let server = false;
-  let keyMissing = false;
   try {
     const reply = await fetch('api/status');
-    if (reply.ok) {
-      server = (await reply.json()).stt;
-      keyMissing = !server;
-    }
+    if (reply.ok) server = (await reply.json()).stt;
   } catch { /* a static host has no API: the browser's own speech is used */ }
   speechService = server ? 'server' : browserCanListen() ? 'browser' : 'none';
 
-  byId('speech-badge').textContent = server ? 'Speech service: Google Gemini' :
-    (keyMissing ? 'Gemini key not set. ' : '') +
-    (speechService === 'browser' ? 'Using this browser’s speech recognition.' : 'This browser cannot listen.');
+  const badge = byId('speech-badge');
+  badge.textContent = server ? 'Speech service: Google Gemini' :
+    speechService === 'browser' ? 'Speak using this browser, or with Wispr Flow if you have it.'
+      : 'This browser cannot listen. Use Wispr Flow if you have it, or type.';
   byId('voice-notice').textContent = (server
     ? 'With the microphone on, your speech is sent to Google Gemini to be turned into text. This app keeps no audio.'
     : speechService === 'browser'
@@ -315,7 +314,7 @@ function updateSaved() {
     const { starters, handled, pending: open } = progressOf(session);
     const hasDraft = Boolean(session.drafts[session.current]);
     const status = hasDraft ? 'Unfinished answer saved' :
-      open ? handled + ' of ' + starters + ' questions answered' : 'Ready for review';
+      open ? countText(handled, starters) : 'Ready for review';
     identity.append(element('span', [
       departments[session.department], sheets[sheetOf(session)].name, languages[session.language].english, status
     ].join(' · '), 'saved-detail'));
@@ -330,15 +329,16 @@ function updateSaved() {
 }
 
 function showHome() {
+  const leaving = interview; // nothing to say if already on the home screen
   halt();
   closeMic();
   interview = undefined;
   current = undefined;
   pending = null;
   editing = false;
-  announce(storageProblem);
   updateSaved();
   moveTo(setup, byId('setup-title'));
+  announce(storageProblem || (leaving ? 'Saved. To carry on with it, look under Saved interviews, below.' : ''));
 }
 
 function openSession(id) {
@@ -414,7 +414,7 @@ async function showQuestion(question, { intro = false } = {}) {
   const labels = answerLabels[locale];
 
   byId('interview-dept').textContent = departments[interview.department] + ' · ' + interview.hospital;
-  byId('progress-text').textContent = handled + ' of ' + starters + ' questions answered';
+  byId('progress-text').textContent = countText(handled, starters);
   byId('progress').max = starters;
   byId('progress').value = handled;
   byId('question-tag').textContent = question.parent ? question.record + ' · Follow-up' : question.record;

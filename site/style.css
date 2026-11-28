@@ -92,6 +92,7 @@ input::placeholder, textarea::placeholder { color: #706b62; }
 .interview, .register { width: min(100%, 884px); margin: 0 auto; }
 .workspace-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin: 0 0 16px; }
 .workspace-context { margin-top: 4px; color: var(--muted); font-weight: 650; overflow-wrap: anywhere; }
+.button.home-link { min-height: 40px; padding: 6px 14px; }
 .progress-box { display: grid; gap: 7px; margin: 0 0 12px; color: var(--muted); font-size: .94rem; font-weight: 650; }
 progress { display: block; width: 100%; height: 8px; border: 0; border-radius: 50px; overflow: hidden; background: #d9cfbd; color: var(--primary); }
 progress::-webkit-progress-bar { background: #d9cfbd; }
@@ -187,7 +188,7 @@ dialog p { margin: 12px 0 0; line-height: 1.5; }
 .pick input { width: 1.1rem; height: 1.1rem; accent-color: var(--primary); }
 .notice { color: var(--muted); font-size: .93rem; line-height: 1.45; border-left: 3px solid var(--primary); padding-left: 11px; }
 .button.start { font-size: 1.15rem; min-height: 56px; padding: 14px 30px; }
-.speech-badge { display: inline-block; margin: -12px 0 20px; border-radius: 100px; padding: 5px 12px; background: #ebe3d4; color: var(--ink); font-size: .9rem; font-weight: 650; }
+.speech-badge { display: inline-block; margin: -12px 0 20px; border-radius: 14px; padding: 5px 12px; background: #ebe3d4; color: var(--ink); font-size: .9rem; font-weight: 650; }
 .speech-badge:empty { display: none; }
 .question-english { color: #bfcaf0; margin: -8px 0 14px; font-size: 1rem; }
 .question-english:empty { display: none; }

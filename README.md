@@ -76,7 +76,8 @@ No AI model decides what an answer means. Words are turned into values by fixed 
 wording. That is why the value it took is shown, to be corrected, before and after the interview.
 
 To use Gemini, copy `.env.example` to `.env`, set `GEMINI_API_KEY`, and run `docker compose up --build` again.
-The screen says which speech service is in use, and says "key not set" when there is none.
+The first screen says how you can speak. Without a key, the server's start message says "key not set", and so
+does `/api/status`.
 The key stays on the server and is never sent to the browser.
 
 All settings are optional and listed in `.env.example`:

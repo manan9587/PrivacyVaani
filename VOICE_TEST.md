@@ -59,7 +59,7 @@ Press **Both are right** on the other. Both rows leave the action list.
 
 ## Part 2: Walk through sheet
 
-Press **All interviews**, choose **Walk through**, **Start interview**.
+Press **← Home**, choose **Walk through**, **Start interview**.
 
 | # | It asks about | You say |
 |---|---|---|
