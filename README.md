@@ -126,8 +126,8 @@ It is a first check, not a complete one.
 - The record shows what staff say. It cannot tell whether an answer is true.
 - The action list is a note to yourselves. It sends no reminders and has no sign in, so anyone using that browser
   can change it.
-- Questions and spoken lines in Gujarati, Hindi, Marathi and Kannada were drafted with AI. Any language
-  marked "wording not reviewed" on the start screen has not been checked by a person who reads it.
+- Questions and spoken lines in Gujarati, Hindi, Marathi and Kannada were drafted with AI and then revised from
+  review sheets. Wording, and the words the app understands, may still need correcting.
 - Not built: Excel export, import and export of saved interviews, vendor assignment, other laws' views.
 - Free speech services and quotas can change. Typing and tapping always work.
 
