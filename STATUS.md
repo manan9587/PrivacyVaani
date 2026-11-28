@@ -13,15 +13,17 @@ and what to say when testing is in [VOICE_TEST.md](VOICE_TEST.md).
 | Interview | Asks aloud, listens, shows what it took, moves on; "no" reopens; long answers up to 60 seconds |
 | After the interview | "Your answers" with Edit, then a final check: mismatches, action list, picture, record, CSV and print |
 | Action list | Who (role), status, date and note on each finding; its own CSV; prints as a table |
+| Microphone | The question is shown and spoken even if the browser has not yet answered the microphone request |
 | Speech | Gemini when a key is set; the browser's own speech otherwise, or if Gemini refuses; Wispr Flow or typing always |
-| Recorded question audio | Walk through questions in English and Kannada |
+| Recorded question audio | English and Gujarati: all. Hindi: Audit, and Walk through for pharmacy and lab. Kannada: Walk through |
 | Packaging | `docker compose up` with no key; a GitHub check starts it on a clean machine |
 | Automated checks | 31 checks pass; whole interviews run in a browser with typed and stand in microphone answers |
 
 ## Not done or not tested
 
 * The new version has **not been tried with a person's voice**.
-* Audit questions have no recorded audio yet (the browser's voice speaks them).
+* No recording yet for Marathi, Kannada Audit, or Hindi Walk through for records, billing and OPD (daily limit of the
+  free voice service). The browser's own voice is used instead, where the device has one for that language.
 * Gujarati, Hindi and Marathi review sheets are back and applied (wording and words). The "wording not reviewed"
   label stays until it is confirmed that a person who reads each language checked it. Kannada is not reviewed.
 * Live link, demo video and pitch deck.
