@@ -24,8 +24,8 @@ and what to say when testing is in [VOICE_TEST.md](VOICE_TEST.md).
 * The new version has **not been tried with a person's voice**.
 * No recording yet for Marathi, Kannada Audit, or Hindi Walk through for records, billing and OPD (daily limit of the
   free voice service). The browser's own voice is used instead, where the device has one for that language.
-* Gujarati, Hindi and Marathi review sheets are back and applied (wording and words). The "wording not reviewed"
-  label stays until it is confirmed that a person who reads each language checked it. Kannada is not reviewed.
+* Kannada wording is not reviewed, and the start screen says so. Gujarati, Hindi and Marathi were reviewed. One
+  Walk through question (WhatsApp) keeps the earlier wording, because the suggested one asked two things.
 * Live link, demo video and pitch deck.
 * Starting it from a fresh GitHub download by a second person.
 

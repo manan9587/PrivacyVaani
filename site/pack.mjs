@@ -8,9 +8,9 @@ import { addedForms, reviewedDetails } from './words.mjs';
 // `reviewed` turns true only after a person who reads the language has checked the wording.
 export const languages = {
   en: { name: 'English', english: 'English', locale: 'en-IN', intro: 'Answer while you work.', reviewed: true },
-  gu: { name: 'ગુજરાતી', english: 'Gujarati', locale: 'gu-IN', intro: 'હોસ્પિટલમાં કામ કરતા કરતા જવાબ આપો.', reviewed: false },
-  hi: { name: 'हिन्दी', english: 'Hindi', locale: 'hi-IN', intro: 'अस्पताल में काम करते-करते जवाब दीजिए।', reviewed: false },
-  mr: { name: 'मराठी', english: 'Marathi', locale: 'mr-IN', intro: 'हॉस्पिटलमध्ये काम करता करता उत्तर द्या.', reviewed: false },
+  gu: { name: 'ગુજરાતી', english: 'Gujarati', locale: 'gu-IN', intro: 'હોસ્પિટલમાં કામ કરતા કરતા જવાબ આપો.', reviewed: true },
+  hi: { name: 'हिन्दी', english: 'Hindi', locale: 'hi-IN', intro: 'अस्पताल में काम करते-करते जवाब दीजिए।', reviewed: true },
+  mr: { name: 'मराठी', english: 'Marathi', locale: 'mr-IN', intro: 'हॉस्पिटलमध्ये काम करता करता उत्तर द्या.', reviewed: true },
   kn: { name: 'ಕನ್ನಡ', english: 'Kannada', locale: 'kn-IN', intro: 'ಆಸ್ಪತ್ರೆಯಲ್ಲಿ ಕೆಲಸ ಮಾಡುತ್ತಲೇ ಉತ್ತರ ಕೊಡಿ.', reviewed: false }
 };
 
