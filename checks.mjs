@@ -164,7 +164,7 @@ test('every word the app shows or asks for is understood when said back, in all 
 });
 
 test('"not only" denies nothing, and an invisible joiner does not hide a word', () => {
-  assert.equal(ynDetail('ಬರೀ ಬೀಗ ಮಾತ್ರ ಅಲ್ಲ, password ಕೂಡ ಇದೆ').value, 'yes');
+  assert.notEqual(ynDetail('ಬರೀ ಬೀಗ ಮಾತ್ರ ಅಲ್ಲ, password ಕೂಡ ಇದೆ').value, 'no'); // no word for yes: asked again
   assert.equal(ynDetail('ಅಲ್ಲ').value, 'no');
   assert.equal(ynDetail('ನನಗೆ ಗೊತ್ತಿಲ್ಲ').value, 'unsure');
   assert.deepEqual(pickedValues('ಲ್ಯಾಪ್ಟಾಪ್', options.places), ['computer']);
@@ -309,7 +309,7 @@ test('what to look at comes out most serious first, and only the H1 period cites
   give(interview, 'h1-years', 2);
   give(interview, 'h1-places', ['computer'], 'my number is 9876543210');
   const { todos } = checkInterview(interview);
-  assert.deepEqual(todos.map(item => item.id), ['h1-years', 'agreement', 'phone', 'computer', 'number']);
+  assert.deepEqual(todos.map(item => item.id), ['h1-years', 'agreement', 'phone', 'backup', 'number']);
   assert.match(todos[0].text, /rule 65/);
   assert.ok(todos.slice(1).every(item => !/rule|Act|illegal/.test(item.text)));
   give(interview, 'h1-years', 3);
@@ -389,7 +389,7 @@ test('when the words could mean either thing it asks again, and never records th
     assert.notEqual(ynDetail(said).value, 'no', said);
   }
   for (const said of ['No problem, it is always locked', 'No doubt, it is locked', 'It is locked', 'Of course', 'Sure',
-    'कोई दिक्कत नहीं, ताला रहता है', 'बिल्कुल', 'ચોક્કસ']) assert.equal(ynDetail(said).value, 'yes', said);
+    'बिल्कुल', 'ચોક્કસ']) assert.equal(ynDetail(said).value, 'yes', said);
   for (const said of ["It isn't locked", 'No, the cupboard stays open during the day']) {
     assert.equal(ynDetail(said).value, 'no', said);
   }
@@ -444,7 +444,7 @@ test('the action list has what is still to settle, what to look at and one row p
     'disagree:rx:named-unlocked', 'check:Schedule H1 register:h1-years', 'check:Prescriptions:unlocked',
     'find:Schedule H1 register', 'find:Prescriptions'
   ]);
-  assert.match(rows[0].text, /^Settle which is right\. It is not locked/);
+  assert.match(rows[0].text, /^Check these two answers\. It is not locked/);
   assert.match(rows.at(-1).text, /^Find out: Patient details, Where kept,/);
   assert.ok(rows.every(row => row.who === '' && row.status === 'open' && !row.due && !row.note));
   assert.equal(roleLabel(interview, ''), 'Pharmacy lead (suggested)');
@@ -464,17 +464,17 @@ test('what the person sets is kept, but "Resolved" falls back to open when the a
   give(interview, 'h1-years', 2);
   setAction(interview, rowFor(interview, key), 'who', 'privacy');
   setAction(interview, rowFor(interview, key), 'status', 'resolved');
-  setAction(interview, rowFor(interview, key), 'due', '2026-12-15');
+  setAction(interview, rowFor(interview, key), 'due', '2099-12-15'); // far ahead, so this test does not age
   setAction(interview, rowFor(interview, key), 'note', 'ring me on 98765 43210');
   const kept = rowFor(interview, key);
   assert.deepEqual([kept.who, kept.status, kept.due, kept.note],
-    ['privacy', 'resolved', '2026-12-15', 'ring me on [phone redacted]']);
+    ['privacy', 'resolved', '2099-12-15', 'ring me on [phone redacted]']);
 
   give(interview, 'rx-locked', 'yes'); // an answer that has nothing to do with it
   assert.equal(rowFor(interview, key).status, 'resolved');
   give(interview, 'h1-years', 1);
   const reopened = rowFor(interview, key);
-  assert.deepEqual([reopened.who, reopened.status, reopened.due], ['privacy', 'open', '2026-12-15']);
+  assert.deepEqual([reopened.who, reopened.status, reopened.due], ['privacy', 'open', '2099-12-15']);
   // choosing a person afterwards must not bring the old "Resolved" back
   setAction(interview, reopened, 'who', 'admin');
   assert.equal(rowFor(interview, key).status, 'open');
@@ -491,7 +491,7 @@ test('the action list downloads on its own, with the suggestion marked and formu
   const lines = createActionCsv(interview).trim().split('\r\n');
   assert.equal(lines.length, 1 + actionsFor(interview).length);
   assert.match(lines[0], /"What to check","Who","Status","Check by","Note"/);
-  const phone = lines.find(line => line.includes('Copies sit on phones'));
+  const phone = lines.find(line => line.includes('It goes through phones'));
   assert.match(phone, /"Pharmacy lead \(suggested\)","Checking","","'=HYPERLINK\(""x""\)"/);
   assert.ok(!createCsv(interview).includes('HYPERLINK'), 'the record download is unchanged');
 });
@@ -668,4 +668,98 @@ test('the correction word shown on screen throws an answer away in every languag
     assert.ok(!isBare(clean(word), 'no'), language + ': must not count as the answer to a yes or no question');
     assert.ok(voiceHelp[language].includes('“' + word + '”'), language);
   }
+});
+
+test('a sentence that describes the opposite is never recorded as yes', () => {
+  // Each of these means no, or cannot be told. None has a word for yes.
+  for (const said of ['खुला रहता है', 'अलमारी खुली रहती है', 'ખુલ્લું રહે છે', 'કબાટ ખુલ્લો હોય છે',
+    'कोई भी देख सकता है', 'सब लोग देख सकते हैं', 'કોઈ પણ જોઈ શકે છે', 'બધા જોઈ શકે છે',
+    'हम रखते हैं', 'रख लेते हैं', 'અમે રાખીએ છીએ', 'સ્ટોરમાં પડ્યું રહે છે', 'ತೆಗೆದು ಇಡುತ್ತೇವೆ',
+    'बंद कर दिया है', 'બંધ કરી દીધું છે', 'आम्ही बंद केलं आहे', 'अंदर ही रहता है', 'અંદર જ રહે છે']) {
+    assert.notEqual(ynDetail(said).value, 'yes', said);
+  }
+  for (const said of ['हाँ, ताला रहता है', 'હા, મોકલીએ છીએ', 'होय, पाठवतो']) assert.equal(ynDetail(said).value, 'yes', said);
+});
+
+test('two periods in one answer are asked again, even when only one has a unit', () => {
+  assert.equal(yearsValue('one year in the ward then ten in the store'), null);
+  assert.equal(yearsValue('we keep it 2 years, then 5 in the record room'), null);
+  assert.equal(yearsValue('three years'), 3);
+  assert.equal(yearsValue('18 months'), 1.5);
+});
+
+test('situations the review found without a suggestion now have one', () => {
+  const ids = answers => {
+    const interview = sessionFor('pharmacy');
+    for (const [key, value] of Object.entries(answers)) give(interview, 'rx-' + key, value);
+    return checkInterview(interview).todos.map(item => item.id);
+  };
+  assert.deepEqual(ids({ places: ['file'], named: 'no' }), ['open-access']);
+  assert.deepEqual(ids({ places: ['computer'], named: 'no' }), ['computer', 'backup']);
+  assert.deepEqual(ids({ places: ['computer'], named: 'yes' }), ['backup']);
+  assert.deepEqual(ids({ details: ['idnumber'] }), ['id-numbers']);
+  assert.deepEqual(ids({ outside: 'yes', agreement: 'yes' }), ['agreement-yes']);
+  assert.deepEqual(ids({ destroyed: 'no' }), ['never-destroyed']);
+  assert.deepEqual(ids({ years: 3, destroyed: 'no' }), []); // that pair is shown for checking instead
+  assert.deepEqual(ids({ years: 'permanent', destroyed: 'no' }), ['forever']);
+});
+
+test('why it matters names a section or rule, only for findings that exist, and goes into the download', async () => {
+  const { why, guideHeader } = await import('./site/guide.mjs');
+  const source = readFileSync(new URL('./site/check.mjs', import.meta.url), 'utf8');
+  for (const [id, text] of Object.entries(why)) {
+    assert.ok(source.includes("id: '" + id + "'"), id + ' is not a finding');
+    assert.match(text, /section \d|Rule \d/, id);
+  }
+  assert.match(guideHeader, /13 May 2027.*not legal advice/i);
+  const interview = sessionFor('pharmacy');
+  give(interview, 'rx-whatsapp', 'yes');
+  give(interview, 'h1-years', 2);
+  assert.equal(rowFor(interview, 'check:Prescriptions:phone').why, why.phone);
+  assert.equal(rowFor(interview, 'check:Schedule H1 register:h1-years').why, ''); // it already cites its rule
+  assert.match(createActionCsv(interview), /"Why it matters"/);
+});
+
+test('answers from the wording review are taken only when they are the whole answer', async () => {
+  const { interpret } = await import('./site/voice.mjs');
+  const { packs } = await import('./site/pack.mjs');
+  const take = (key, said) => {
+    const result = interpret(packs.audit.find(item => item.id === 'rx-' + key), said);
+    return result.kind === 'answer' ? result.choice : result.kind;
+  };
+  assert.equal(take('locked', 'It has a password.'), 'yes');
+  assert.equal(take('locked', 'पासवर्ड है'), 'yes');
+  assert.equal(take('locked', 'खुला रहता है'), 'no');
+  assert.equal(take('named', 'કોઈ પણ જોઈ શકે છે'), 'no');
+  assert.equal(take('outside', 'nobody'), 'no');
+  assert.equal(take('locked', 'पासवर्ड है पर किसी को पता है'), 'notUnderstood');
+  assert.equal(take('locked', 'sometimes'), 'notUnderstood');
+  assert.equal(take('whatsapp', 'sometimes'), 'yes');
+});
+
+test('a number read out digit by digit, or a short ID said with its name, is not kept', async () => {
+  const { redactIdentifiers } = await import('./site/model.mjs');
+  assert.equal(redactIdentifiers('call nine eight seven six five four three two one zero'), 'call [ID redacted]');
+  assert.equal(redactIdentifiers('नौ आठ सात छह पांच चार तीन दो एक शून्य'), '[ID redacted]');
+  assert.equal(redactIdentifiers('UHID 45821'), 'UHID [ID redacted]');
+  assert.equal(redactIdentifiers('MRD number is 2231'), 'MRD number is [ID redacted]');
+  for (const kept of ['we keep it two or three years', 'ABHA records since 2019', 'one two three']) {
+    assert.equal(redactIdentifiers(kept), kept);
+  }
+});
+
+test('a check cannot be dated in the past; today, a later day and clearing are allowed', () => {
+  const interview = sessionFor('pharmacy');
+  give(interview, 'rx-whatsapp', 'yes');
+  const key = 'check:Prescriptions:phone';
+  const set = value => {
+    setAction(interview, rowFor(interview, key), 'due', value, '2026-11-29');
+    return rowFor(interview, key).due;
+  };
+  assert.equal(set('2026-11-28'), '');
+  assert.equal(set('2026-11-29'), '2026-11-29');
+  assert.equal(set('2027-01-05'), '2027-01-05');
+  assert.equal(set('2020-01-05'), '2027-01-05', 'a past date does not replace the one set');
+  assert.equal(set('0202-01-05'), '2027-01-05', 'nor does a year half typed');
+  assert.equal(set(''), '');
 });

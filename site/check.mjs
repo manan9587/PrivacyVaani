@@ -1,28 +1,29 @@
 // check.mjs: the final check, run only after the person is done. On the Audit sheet it compares the fixed values
 // they saw and could change; no free sentence is interpreted there. The Walk through sheet is not checked for
 // mismatches. Pure logic, tested by checks.mjs.
+import { why } from './guide.mjs';
 import { departments, languages, packVersion, records, sheets } from './pack.mjs';
 import {
   draftScope, hasRedaction, questionsFor, redactIdentifiers, registerFor, sheetOf, valueText
 } from './model.mjs';
 import { periodsIn, yearsValue } from './voice.mjs';
 
-// Two answers about one record that cannot easily both be true.
+// Two answers about one record that are worth reading together. Both may turn out to be right.
 const MISMATCHES = [
   { id: 'named-unlocked', a: 'named', b: 'locked', when: f => f.named === 'yes' && f.locked === 'no',
-    ask: 'It is not locked. How is it limited to named people?' },
+    ask: 'It is not locked, yet only named people open it. Who can reach it when nobody is watching?' },
   { id: 'named-whatsapp', a: 'named', b: 'whatsapp', when: f => f.named === 'yes' && f.whatsapp === 'yes',
-    ask: 'Everyone in a chat can see and forward it. Is it still limited to named people?' },
+    ask: 'It goes on WhatsApp. Who is in the chat, and is it still limited to named people?' },
   { id: 'outside-places', a: 'places', b: 'outside', when: f => f.outside === 'no' && f.places?.includes('outside'),
-    ask: 'It is kept in the cloud or outside, yet nobody outside gets it. Which is right?' },
+    ask: 'It is kept in the cloud or outside, yet nobody outside gets it. Does whoever holds it count as outside?' },
   { id: 'years-destroyed', a: 'years', b: 'destroyed', when: f => typeof f.years === 'number' && f.destroyed === 'no',
-    ask: 'It is kept for a set time but not destroyed afterwards. Is that intended?' },
+    ask: 'It is kept for a set time but not destroyed afterwards. Is that a minimum, or should it be destroyed then?' },
   { id: 'forever-destroyed', a: 'years', b: 'destroyed',
     when: f => f.years === 'permanent' && f.destroyed === 'yes',
-    ask: 'It is kept permanently, and also destroyed. Which is right?' }
+    ask: 'It is kept permanently, and also destroyed. Is that the same copy?' }
 ];
 
-// Checked at source. It is the only thing in the app that cites law.
+// Checked at source. Other findings carry no law in their text; their notes are in guide.mjs.
 const H1_RULE = 'Kept under three years. Drugs Rules, rule 65 (G.S.R. 588(E), 2013): Schedule H1 register records ' +
   'are maintained for three years.';
 const HIDDEN = 'A number or ID was spoken and hidden. Record the kind of data, not the number.';
@@ -32,19 +33,35 @@ const TODOS = [
   { id: 'h1-years', uses: ['years'], text: H1_RULE,
     when: (f, record) => record.id === 'h1' && typeof f.years === 'number' && f.years < 3 },
   { id: 'agreement', uses: ['outside', 'agreement'], when: f => f.outside === 'yes' && f.agreement === 'no',
-    text: 'It goes outside the hospital without a written agreement.' },
+    text: 'It is said to go outside without a written agreement. Ask whoever keeps contracts to confirm.' },
   { id: 'agreement-unknown', uses: ['outside', 'agreement'], when: f => f.outside === 'yes' && !f.agreement,
     text: 'It goes outside the hospital. Check whether there is a written agreement.' },
   { id: 'phone', uses: ['whatsapp', 'places'], when: f => f.whatsapp === 'yes' || f.places?.includes('phone'),
-    text: 'Copies sit on phones. Find out whose phones, and who still holds a copy.' },
+    text: 'It goes through phones. Check whose phones, personal or shared, whether copies are still there, and any ' +
+      'linked computer or automatic backup.' },
   { id: 'unlocked', uses: ['locked'], when: f => f.locked === 'no',
-    text: 'Not locked or behind a password. Check who can reach it.' },
-  { id: 'computer', uses: ['places', 'named'], when: f => f.places?.includes('computer') && f.named !== 'yes',
-    text: 'On a computer without named access. Check logins and shared passwords.' },
+    text: 'Not locked or behind a password. Check who can reach it, and whether anything else limits access.' },
+  { id: 'computer', uses: ['places', 'named'], when: f => f.places?.includes('computer') && f.named === 'no',
+    text: 'On a computer that is not limited to named people. Check logins, shared passwords and how access is ' +
+      'traced.' },
+  { id: 'open-access', uses: ['places', 'named'], when: f => f.named === 'no' && !f.places?.includes('computer'),
+    text: 'Not limited to named people. Find out who can open it and who needs it for their work.' },
+  { id: 'id-numbers', uses: ['details'], when: f => f.details?.includes('idnumber'),
+    text: 'It holds ID numbers. Find out which ID, what it is used for, and whether the number is copied or only ' +
+      'viewed.' },
   { id: 'holder', uses: ['places'], when: f => f.places?.includes('outside'),
-    text: 'Kept in the cloud or with someone outside. Check who holds it and whether you can get it back.' },
+    text: 'Kept in the cloud or with someone outside. Check who runs it, who can view or get a copy, and who can ' +
+      'restore it.' },
+  { id: 'agreement-yes', uses: ['outside', 'agreement'], when: f => f.outside === 'yes' && f.agreement === 'yes',
+    text: 'There is a written agreement. Find out whether they work for the hospital or use it for themselves, and ' +
+      'whether the agreement covers security.' },
+  { id: 'never-destroyed', uses: ['years', 'destroyed'], when: f => f.destroyed === 'no' && f.years === undefined,
+    text: 'It is said not to be destroyed. Confirm how long it must be kept, from when, and whether anything holds ' +
+      'it, before deciding to erase.' },
   { id: 'forever', uses: ['years'], when: f => f.years === 'permanent',
-    text: 'Kept permanently. Check whether that is needed.' }
+    text: 'Kept permanently. Check the reason, and whether anything requires it.' },
+  { id: 'backup', uses: ['places'], when: f => f.places?.includes('computer'),
+    text: 'It is on a computer. Ask IT how work continues if the system fails, and when recovery was last tested.' }
 ];
 
 const answersOf = (interview, record) =>
@@ -159,17 +176,18 @@ export const roleLabel = (interview, who) => ROLES[who] || ROLES[interview.depar
 export function actionsFor(interview) {
   const { mismatches, todos, unknowns } = checkInterview(interview);
   const found = new Map();
-  const add = (key, type, record, text, evidence, law = false) => {
+  const add = (key, type, record, text, evidence, reason = '', law = false) => {
     const row = found.get(key);
     if (row) row.evidence += evidence; // the same warning from two answers is one action
-    else found.set(key, { key, type, record, text, evidence, law });
+    else found.set(key, { key, type, record, text, evidence, why: reason, law });
   };
   for (const item of mismatches.filter(entry => !entry.confirmed)) {
-    add('disagree:' + item.key, 'Answers do not agree', item.record, 'Settle which is right. ' + item.ask,
-      item.signature);
+    add('disagree:' + item.key, 'Answers to check', item.record, 'Check these two answers. ' + item.ask,
+      item.signature, why[item.key.split(':')[1]]);
   }
   for (const item of todos) {
-    add(`check:${item.record}:${item.id}`, 'To check', item.record, item.text, item.evidence, item.id === 'h1-years');
+    add(`check:${item.record}:${item.id}`, 'To check', item.record, item.text, item.evidence, why[item.id],
+      item.id === 'h1-years');
   }
   const missing = new Map();
   for (const item of unknowns) missing.set(item.record, [...(missing.get(item.record) || []), item.field]);
@@ -189,8 +207,12 @@ export function actionsFor(interview) {
   });
 }
 
+// Today on this computer, as a date box writes it: year-month-day.
+export const today = () => new Date().toLocaleDateString('en-CA');
+
 // `field` is who, status, due or note. A long number typed into a note is hidden, as in an answer.
-export function setAction(interview, row, field, value) {
+export function setAction(interview, row, field, value, now = today()) {
+  if (field === 'due' && value && value < now) return; // a check cannot be planned for a day already gone
   row[field] = field === 'note' ? redactIdentifiers(value).trim() : value;
   const { who, status, due, note, evidence } = row;
   interview.actions = { ...interview.actions, [row.key]: { who, status, due, note, evidence } };
@@ -253,12 +275,12 @@ const toCsv = rows => '﻿' + rows.map(row => row.map(quoteCell).join(',')).join
 
 export function createActionCsv(interview) {
   const rows = [['Hospital', 'Department', 'Interview date', 'Record', 'Type', 'What to check', 'Who', 'Status',
-    'Check by', 'Note', 'Sheet', 'Register scope']];
+    'Check by', 'Note', 'Why it matters', 'Sheet', 'Register scope']];
   const date = new Date(interview.createdAt).toLocaleDateString('en-CA');
   for (const row of actionsFor(interview)) {
     rows.push([interview.hospital, departments[interview.department], date, row.record, row.type, row.text,
-      roleLabel(interview, row.who), STATUSES[row.status], row.due, row.note, sheets[sheetOf(interview)].name,
-      draftScope]);
+      roleLabel(interview, row.who), STATUSES[row.status], row.due, row.note, row.why,
+      sheets[sheetOf(interview)].name, draftScope]);
   }
   return toCsv(rows);
 }

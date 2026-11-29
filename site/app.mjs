@@ -11,10 +11,11 @@ import {
 } from './voice.mjs';
 import {
   actionsFor, checkInterview, createActionCsv, createCsv, mapFrom, recordTable, roleLabel, ROLES, setAction,
-  STATUSES, TABLE_COLUMNS
+  STATUSES, TABLE_COLUMNS, today
 } from './check.mjs';
 import { drawMap } from './map.mjs';
 import { browserCanListen, createEars, openVoiceWatch } from './ears.mjs';
+import { guideHeader } from './guide.mjs';
 import { createMouth } from './mouth.mjs';
 import { timings } from './timings.mjs';
 
@@ -1071,11 +1072,12 @@ function refreshActions() {
   byId('action-print').replaceChildren(
     tableRow(['Record', 'What to check', 'Who', 'Status', 'Check by', 'Note'], 6),
     ...actionRows.map(row => tableRow([
-      row.record, row.text, roleLabel(interview, row.who), STATUSES[row.status], row.due, row.note
+      row.record, row.why ? row.text + ' Why it matters: ' + row.why : row.text, roleLabel(interview, row.who),
+      STATUSES[row.status], row.due, row.note
     ])));
 }
 
-function actionLine(row) {
+function actionLine(row, explain) {
   const line = element('li', '', 'action' + (row.law ? ' law' : ''));
   const what = element('p');
   what.append(element('strong', row.record + ': '), row.text);
@@ -1108,11 +1110,26 @@ function actionLine(row) {
     return control;
   };
 
+  // Past days are greyed out in the picker. If one is typed by hand, the date set before comes back: while
+  // typing, the box passes through half changed dates, so those are undone too.
+  const due = input('date');
+  due.min = today();
+  let before = row.due;
+  due.addEventListener('focus', () => { before = row.due; });
+  due.addEventListener('blur', () => {
+    if (!due.value || due.value >= today() || due.value === before) return;
+    due.value = before;
+    setAction(interview, row, 'due', before, ''); // as it was, even if that day has now passed
+    persist();
+    refreshActions();
+    announce('Choose today or a later date.');
+  });
+
   const note = input('text');
   note.maxLength = 300;
   note.addEventListener('change', () => { note.value = row.note; }); // shows a number that was hidden
   const more = element('details');
-  more.append(element('summary', 'Date or note'), field('Check by', 'due', input('date'), 'input'),
+  more.append(element('summary', 'Date or note'), field('Check by', 'due', due, 'input'),
     field('Note', 'note', note, 'input'));
   more.open = Boolean(row.due || row.note);
 
@@ -1121,14 +1138,24 @@ function actionLine(row) {
     field('Who', 'who', select([['', roleLabel(interview, '')], ...Object.entries(ROLES)]), 'change'),
     field('Status', 'status', select(Object.entries(STATUSES)), 'change'),
     more);
-  line.append(what, controls);
+  line.append(what);
+  if (row.why) {
+    const reason = element('details', '', 'why no-print');
+    reason.append(element('summary', 'Why it matters'), element('p', row.why));
+    reason.open = explain;
+    line.append(reason);
+  }
+  line.append(controls);
   mark();
   return line;
 }
 
 function showActions() {
   actionRows = actionsFor(interview);
-  byId('check-actions').replaceChildren(...(actionRows.length ? actionRows.map(actionLine)
+  byId('guide-note').textContent = actionRows.some(row => row.why) ? guideHeader : '';
+  // Each note is open the first time it appears, so it is read without a click. A repeat of it stays closed.
+  const first = actionRows.map((row, i) => actionRows.findIndex(other => other.why === row.why) === i);
+  byId('check-actions').replaceChildren(...(actionRows.length ? actionRows.map((row, i) => actionLine(row, first[i]))
     : [element('li', 'Nothing from your answers.', 'check-empty')]));
   for (const part of document.querySelectorAll('.action-extra')) part.hidden = !actionRows.length;
   refreshActions();

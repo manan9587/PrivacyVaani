@@ -231,6 +231,8 @@ dialog p { margin: 12px 0 0; line-height: 1.5; }
 .action.law > p { color: #a6432b; }
 .action.done > p { color: var(--muted); }
 .action.done > p::before { content: "✓ Resolved. "; color: var(--good); font-weight: 750; }
+.why summary { cursor: pointer; color: var(--primary-dark); font-weight: 700; font-size: .9rem; padding: 6px 0; }
+.why p { color: var(--muted); font-size: .92rem; line-height: 1.5; border-left: 3px solid var(--primary); padding-left: 11px; }
 .action-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 7px; }
 .action-controls label { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; color: var(--muted); font-size: .9rem; font-weight: 650; }
 .action-controls select, .action-controls input { min-width: 0; max-width: 100%; min-height: 38px; border: 1px solid #c9bda7; border-radius: 8px; background: #fffdf8; color: var(--ink); padding: 5px 8px; font-size: .95rem; font-weight: 500; }

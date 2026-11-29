@@ -10,6 +10,10 @@ The questions are asked and answered in **English, Gujarati, Hindi, Marathi or K
 
 It is a discovery aid. It does not certify compliance with any law.
 
+On the Audit sheet each finding can show **Why it matters**: a fixed note naming the section or rule of the Digital
+Personal Data Protection Act, 2023 or Rules, 2025 (`site/guide.mjs`). It is not legal advice, and most of those duties
+are due to apply from 13 May 2027.
+
 ## Start it
 
 ```sh
@@ -103,10 +107,11 @@ All settings are optional and listed in `.env.example`:
 - nobody outside gets it, yet it is kept in the cloud or outside;
 - kept for a number of years but never destroyed, or kept permanently and also destroyed.
 
-**Action list**: one row for each pair still to settle, for each thing to look at (shared outside without a written
-agreement, copies on phones, not locked, on a computer without named access, a hidden number, a Schedule H1 register
-kept under three years), and for each record with unknown answers. Only the three year H1 row cites
-law: the Drugs and Cosmetics Rules, rule 65 (inserted by
+**Action list**: one row for each pair still to check, for each thing to look at (going outside with or without a
+written agreement, phones, not locked, access not limited to named people, ID numbers, cloud or outside holders,
+never destroyed, kept permanently, backups, a hidden number, a Schedule H1 register kept under three years), and
+for each record with unknown answers. The three year H1 row states its rule: the Drugs and Cosmetics Rules,
+rule 65 (inserted by
 [G.S.R. 588(E) of 30 August 2013](https://cdsco.gov.in/opencms/opencms/en/Acts-and-rules/Drugs-Rules/)), says these
 records are maintained for three years.
 

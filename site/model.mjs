@@ -32,10 +32,18 @@ export function progressOf(interview) {
   };
 }
 
+// A number read out digit by digit, as words, and a short hospital ID said with its name.
+const DIGIT_WORD = '(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|शून्य|एक|दो|तीन|चार|पांच|पाँच|छह|सात|आठ|नौ|' +
+  'दोन|पाच|सहा|नऊ|શૂન્ય|એક|બે|ત્રણ|ચાર|પાંચ|છ|સાત|આઠ|નવ|ಸೊನ್ನೆ|ಒಂದು|ಎರಡು|ಮೂರು|ನಾಲ್ಕು|ಐದು|ಆರು|ಏಳು|ಎಂಟು|ಒಂಬತ್ತು)';
+const SPOKEN_NUMBER = new RegExp(`(?<![\\p{L}\\p{M}])(?:${DIGIT_WORD}[\\s,.-]+){6,}${DIGIT_WORD}(?![\\p{L}\\p{M}])`, 'giu');
+const NAMED_ID = /\b(UHID|MRD|IPD|ABHA|patient id|patient number)((?:\s*(?:number|no\.?|id|is))*\s*[:#-]?\s*)(?!(?:19|20)\d\d\b)\d{3,}/gi;
+
 // A register records kinds of data, never the data itself. Emails, PAN and long digit runs
 // (Aadhaar, ABHA, phone, account numbers), including Indian script digits, are hidden before saving.
 export function redactIdentifiers(value) {
   const hide = text => text
+    .replace(SPOKEN_NUMBER, '[ID redacted]')
+    .replace(NAMED_ID, '$1$2[ID redacted]')
     .replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[a-z]{2,}/giu, '[email redacted]')
     .replace(/\b[A-Za-z]{5}\d{4}[A-Za-z]\b/g, '[PAN redacted]')
     .replace(/\b[A-Z]{5}[ -]\d{4}[ -]?[A-Z]\b/g, '[PAN redacted]') // spelled out: capitals only

@@ -58,7 +58,7 @@ export const options = {
         'नाम', 'पता', 'फोन नंबर', 'फ़ोन नंबर', 'मोबाइल नंबर', 'उम्र', 'नाव', 'पत्ता', 'वय',
         'ಹೆಸರು', 'ವಿಳಾಸ', 'ಫೋನ್ ನಂಬರ್', 'ವಯಸ್ಸು']),
     option('medical', localized('Medical details', 'બીમારી અને સારવારની વિગતો', 'बीमारी और इलाज की जानकारी', 'आजार आणि उपचारांची माहिती', 'ಕಾಯಿಲೆ ಮತ್ತು ಚಿಕಿತ್ಸೆಯ ವಿವರಗಳು'),
-      ['medicine name', 'drug name', 'name of the medicine', 'medicine', 'medicines', 'medical', 'drug', 'drugs', 'dose', 'diagnosis', 'disease', 'illness', 'report', 'reports',
+      ['medicine name', 'drug name', 'name of the medicine', 'medicine', 'medicines', 'medical', 'drug', 'drugs', 'dose', 'diagnosis', 'disease', 'illness', 'report', 'reports', 'blood group', 'blood type',
         'test', 'tests', 'result', 'results', 'treatment', 'history',
         'દવા', 'રોગ', 'બીમારી', 'રિપોર્ટ', 'ટેસ્ટ', 'સારવાર', 'નિદાન',
         'दवा', 'दवाई', 'बीमारी', 'रोग', 'रिपोर्ट', 'जांच', 'जाँच', 'इलाज', 'औषध', 'आजार', 'निदान', 'तपासणी', 'उपचार',
@@ -72,7 +72,7 @@ export const options = {
   ],
   places: [
     option('file', localized('File or cupboard', 'ફાઇલ કે કબાટ', 'फ़ाइल या अलमारी', 'फाईल किंवा कपाट', 'ಫೈಲ್ ಅಥವಾ ಕಪಾಟು'),
-      ['file', 'files', 'folder', 'paper', 'papers', 'cupboard', 'almirah', 'almira', 'rack', 'drawer', 'shelf', 'box',
+      ['file', 'files', 'folder', 'paper', 'papers', 'cupboard', 'locker', 'almirah', 'almira', 'rack', 'drawer', 'shelf', 'box',
         'counter', 'ફાઇલ', 'ફાઈલ', 'કબાટ', 'અલમારી', 'કાગળ',
         'फ़ाइल', 'फाइल', 'अलमारी', 'काग़ज़', 'कागज', 'दराज', 'फाईल', 'कपाट', 'कागद',
         'ಫೈಲ್', 'ಕಪಾಟ', 'ಬೀರು', 'ಕಾಗದ']),

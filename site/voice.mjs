@@ -58,7 +58,6 @@ const NOT_SURE = new RegExp([
   'pata nahi', 'khabar nathi', 'पता नहीं', 'मालूम नहीं', 'पूछना पड़', 'शायद', 'हो सकता',
   'माहित नाही', 'माहीत नाही', 'विचाराव. लाग', 'कदाचित', 'ಗೊತ್ತಿಲ್ಲ', 'ತಿಳಿದಿಲ್ಲ', 'ಕೇಳಬೇಕು', 'ಬಹುಶಃ'
 ].join('|'), 'i');
-const YES_TAIL = /(છીએ|છે|છું|हैं|है|हूँ|हूं|आहे|आहेत|ತ್ತೇವೆ|ತ್ತೇನೆ|ಇದೆ|ಇವೆ)$/;
 const NO_SUFFIX = /(ದಿಲ್ಲ|ತ್ತಿಲ್ಲ)(?=[\s,.;:।!?]|$)/g; // Kannada joins "not" to the verb
 // Words that answer the question when they come first.
 const OPENS_YES = ['yes', 'yeah', 'yep', 'ha', 'haa', 'haan', 'han', 'ji', 'sometimes', 'always',
@@ -123,8 +122,8 @@ export function ynDetail(text) {
   if (conflict) return { value: null, conflict };
   if (doubt >= 0) return { value: 'unsure', conflict: false };
   if (no >= 0) return { value: 'no', conflict: false };
-  // A short sentence ending like "we send it" is a yes. A long story ending that way is not.
-  if (yes >= 0 || (value.split(/\s+/).length <= 6 && YES_TAIL.test(value))) return { value: 'yes', conflict: false };
+  // A sentence that only ends in "is" or "do" is not a yes: "it stays open" ends the same way. Ask again.
+  if (yes >= 0) return { value: 'yes', conflict: false };
   if (SURELY.test(value) || SAYS_LOCKED.test(value)) return { value: 'yes', conflict: false };
   return { value: null, conflict: false };
 }
@@ -209,9 +208,10 @@ export function yearsValue(text) {
   const words = numbered(text);
   if (RANGE.test(words) || NOT_A_PERIOD.test(words)) return null;
   const periods = periodsIn(text);
-  if (periods.length) return periods.length === 1 ? periods[0] : null;
   const parts = words.split(/\s+/).map(word => word.replace(/[.,;:!?।]+$/, '')).filter(Boolean);
   const numbers = parts.filter(word => /^\d+(\.\d+)?$/.test(word) && Number(word) < 150); // 2019 is a year, not a period
+  // "one year in the ward then ten in the store": a second number is a second period, so ask again.
+  if (periods.length) return periods.length === 1 && new Set(numbers.map(Number)).size <= 1 ? periods[0] : null;
   if (parts.length <= 3 && numbers.length === 1 && !/\b(from|since)\b/i.test(words)) return Number(numbers[0]);
   return FOREVER.test(text) && !NOT_FOREVER.test(plainNot(text)) ? 'permanent' : null;
 }
@@ -261,6 +261,34 @@ export function pickedValues(text, choices) {
   return choices.filter(choice => found.has(choice.id)).map(choice => choice.id);
 }
 
+// Whole answers that mean yes or no for one question only, from the wording review. Only the whole answer
+// counts: the same words inside a longer sentence are asked again.
+const SAID_FOR = {
+  locked: {
+    yes: ['it has a password', 'you need a password to open it', 'पासवर्ड है', 'इसे खोलने के लिए पासवर्ड डालना पड़ता है',
+      'પાસવર્ડ છે', 'ખોલવા માટે પાસવર્ડ નાખવો પડે છે', 'पासवर्ड आहे', 'उघडायला पासवर्ड टाकावा लागतो', 'ಪಾಸ್‌ವರ್ಡ್ ಇದೆ'],
+    no: ['it is open', 'the cupboard is open', 'we leave it unlocked', 'it stays open', 'खुला रहता है', 'ખુલ્લું રહે છે',
+      'उघडं असतं', 'ತೆರೆದೇ ಇರುತ್ತದೆ']
+  },
+  named: {
+    no: ['any staff can access it', 'anyone on shift can open it', 'anyone can see it', 'anyone can open it',
+      'कोई भी देख सकता है', 'स्टाफ में से कोई भी खोल सकता है', 'કોઈ પણ જોઈ શકે છે', 'સ્ટાફમાંથી કોઈ પણ ખોલી શકે છે',
+      'कोणीही पाहू शकतं', 'स्टाफपैकी कुणीही उघडू शकतं', 'ಯಾರು ಬೇಕಾದರೂ ನೋಡಬಹುದು', 'ಸಿಬ್ಬಂದಿಯಲ್ಲಿ ಯಾರು ಬೇಕಾದರೂ ತೆರೆಯಬಹುದು']
+  },
+  outside: {
+    yes: ['our software vendor can see it', 'support can view the screen remotely'],
+    no: ['nobody', 'nobody outside', 'nobody outside gets a copy']
+  }
+};
+// "Sometimes" answers "does it go outside?", but not "is it locked?".
+const NEVER_SOMETIMES = ['locked', 'named', 'destroyed', 'agreement'];
+const asSaid = text => clean(text).normalize('NFC').toLowerCase().replace(/[\u200c\u200d.,!?।]/g, '').replace(/\s+/g, ' ');
+
+function wholeAnswer(key, text) {
+  const said = asSaid(text);
+  return ['yes', 'no'].find(value => SAID_FOR[key]?.[value]?.some(phrase => asSaid(phrase) === said));
+}
+
 // One place that decides what an utterance means for a question.
 export function interpret(question, rawText) {
   const text = clean(stripDone(rawText));
@@ -268,8 +296,12 @@ export function interpret(question, rawText) {
   const command = commandIn(text);
   if (command) return { kind: command, text };
   if (question.type === 'yes-no') {
+    const whole = wholeAnswer(question.key, text);
+    if (whole) return { kind: 'answer', text, choice: whole };
     const { value } = ynDetail(text);
     if (value === 'unsure') return { kind: 'unsure', text };
+    if (value === 'yes' && NEVER_SOMETIMES.includes(question.key) && /\bsometimes\b/i.test(text) &&
+      !/^yes\b/i.test(text)) return { kind: 'notUnderstood', text };
     return value ? { kind: 'answer', text, choice: value } : { kind: 'notUnderstood', text };
   }
   if (NOT_SURE.test(text) && text.split(/\s+/).length <= 6) return { kind: 'unsure', text };
