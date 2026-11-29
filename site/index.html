@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex, nofollow">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="description" content="A voice interview that maps where hospital records are kept, who can see them, and where they go.">
-  <title>Hospital Voice Tool</title>
+  <title>PrivacyVaani</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.mjs"></script>
@@ -15,28 +15,20 @@
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <button class="wordmark" type="button" id="home-button" aria-label="Hospital Voice Tool home">
+      <button class="wordmark" type="button" id="home-button" aria-label="PrivacyVaani home">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-        <span>Hospital Voice Tool</span>
+        <span>PrivacyVaani</span>
       </button>
       <span class="private-label"><span class="status-dot"></span> Answers saved on this device</span>
     </div>
   </header>
   <main class="shell">
-    <div class="guide-bar no-print">
-      <ol id="steps" class="steps" aria-label="Where you are">
-        <li>Choose</li>
-        <li>Answer</li>
-        <li>Review</li>
-        <li>Final check</li>
-      </ol>
-      <p id="step-hint" class="step-hint" role="status"></p>
-    </div>
     <section id="setup" class="setup" aria-labelledby="setup-title">
       <div class="setup-layout">
         <div class="setup-card">
           <p class="eyebrow">HOSPITAL DATA DISCOVERY</p>
           <h1 id="setup-title" tabindex="-1">Say where your records go</h1>
+          <p class="purpose">A starting point for your ROPA and DPDP work</p>
           <p class="intro">The app asks one question at a time, aloud. Answer by speaking while you work. It writes the draft register.</p>
           <p class="speech-badge" id="speech-badge" role="status"></p>
           <form id="setup-form" novalidate>
@@ -44,10 +36,14 @@
               <legend>Interview language</legend>
               <div id="languages" class="language-grid"></div>
             </fieldset>
-            <label class="field">Department
+            <div class="listen">
+              <button class="button listen-button" type="button" id="listen-button" aria-pressed="false"></button>
+              <p class="listen-text" id="listen-text" hidden></p>
+            </div>
+            <label class="field department-field">Department
               <select name="department" id="department" required></select>
             </label>
-            <fieldset>
+            <fieldset class="sheet-field">
               <legend>Question sheet</legend>
               <div id="sheets" class="sheet-grid"></div>
             </fieldset>
@@ -78,8 +74,8 @@
           <div class="aside-body">
             <h2>From talk to register</h2>
             <dl class="guide">
-              <div><dt>It asks aloud</dt><dd>In your language, one short question at a time.</dd></div>
-              <div><dt>You just answer</dt><dd>Talk freely. It picks out the answer and moves on. Say “no” if it is wrong.</dd></div>
+              <div><dt>It asks aloud</dt><dd>In the language you choose, one short question at a time.</dd></div>
+              <div><dt>You just answer</dt><dd>It shows what it understood, then moves on. If that is wrong, say “that is wrong”.</dd></div>
               <div><dt>Then a final check</dt><dd>Answers that don’t agree, who should check what, and where each record goes.</dd></div>
             </dl>
           </div>
@@ -211,7 +207,7 @@
     </section>
 
     <p id="global-status" class="global-status" role="status" hidden></p>
-    <footer class="site-footer"><span>Hospital Voice Tool</span><span>For discovery and review</span></footer>
+    <footer class="site-footer"><span>PrivacyVaani</span><span>For discovery and review</span></footer>
   </main>
 
   <dialog id="delete-dialog">

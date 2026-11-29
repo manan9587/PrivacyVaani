@@ -52,7 +52,7 @@ test('every record is asked the same eight questions, in all five languages', ()
 
 test('every spoken line exists in every language and has a safe file name', () => {
   const keys = Object.keys(spokenLines('en'));
-  assert.equal(keys.length, 4 + 4 + records.length + 8 + 22); // fixed lines, retries, Audit, Walk through
+  assert.equal(keys.length, 6 + 4 + records.length + 8 + 22); // fixed lines, retries, Audit, Walk through
   for (const key of keys) assert.match(key, /^[\w-]+$/);
   for (const language of Object.keys(languages)) {
     const lines = spokenLines(language);
@@ -607,5 +607,65 @@ test('.env.example lists every setting, and copying it unchanged means key not s
     assert.deepEqual(await (await fetch(server.base + '/api/status')).json(), { stt: false, message: 'key not set' });
   } finally {
     server.stop();
+  }
+});
+
+test('a command is understood however the browser writes it, and only as the whole utterance', async () => {
+  const { commandIn } = await import('./site/voice.mjs');
+  const said = {
+    skip: ['Skip.', 'skip it', 'स्किप', 'સ્કિપ', 'ಸ್ಕಿಪ್', 'आगे', 'આગળ'],
+    repeat: ['Repeat.', 'say again', 'रिपीट', 'રિપીટ', 'ರಿಪೀಟ್', 'ફરી'],
+    back: ['Back.', 'go back', 'बैक', 'બેક', 'बॅक', 'ಬ್ಯಾಕ್', 'पीछे'],
+    pause: ['Pause.', 'paws', 'पॉज़', 'પોઝ', 'पॉझ', 'ಪಾಸ್', 'ನಿಲ್ಲಿ', 'ನಿಲ್ಲಿಸಿ', 'रुकिए', 'થોભો']
+  };
+  for (const [command, list] of Object.entries(said)) {
+    for (const words of list) assert.equal(commandIn(words), command, words);
+  }
+  for (const words of ['we skip it on Sundays', 'it comes back to the record room', 'we pause the dose']) {
+    assert.equal(commandIn(words), undefined, words);
+  }
+});
+
+test('the spoken instructions name only words the app understands', async () => {
+  const { commandIn, isBare } = await import('./site/voice.mjs');
+  for (const language of Object.keys(languages)) {
+    const quoted = [...spokenLines(language).welcome.matchAll(/“([^”]+)”/g)].map(match => match[1]);
+    assert.equal(quoted.length, 5, language);
+    const [wrong, ...commands] = quoted;
+    assert.ok(isBare(wrong, 'reject') && !isBare(wrong, 'no'), language + ' ' + wrong);
+    assert.deepEqual(commands.map(commandIn), ['skip', 'repeat', 'back', 'pause'], language);
+  }
+});
+
+test('the instructions and the final check message are recorded in every language', () => {
+  const manifest = JSON.parse(readFileSync(new URL('./site/audio/manifest.json', import.meta.url), 'utf8'));
+  for (const language of Object.keys(languages)) {
+    for (const key of ['welcome', 'final']) {
+      assert.equal(manifest[language][key], spokenLines(language)[key], language + ' ' + key);
+      const clip = readFileSync(new URL(`./site/audio/${language}/${key}.mp3`, import.meta.url));
+      assert.ok(clip.length > 20000, language + ' ' + key);
+    }
+  }
+});
+
+test('every word of the spoken instructions has a time, in order', async () => {
+  const { timings } = await import('./site/timings.mjs');
+  for (const language of Object.keys(languages)) {
+    const { text, starts } = timings[language];
+    assert.equal(text, spokenLines(language).welcome, language + ': run tools/make_timings.py again');
+    assert.equal(starts.length, text.split(/\s+/).length, language);
+    assert.deepEqual(starts, [...starts].sort((a, b) => a - b), language);
+    assert.ok(starts[0] < 2 && starts.at(-1) > 30, language);
+  }
+});
+
+test('the correction word shown on screen throws an answer away in every language', async () => {
+  const { wrongWords, voiceHelp } = await import('./site/pack.mjs');
+  const { clean, isBare } = await import('./site/voice.mjs');
+  for (const language of Object.keys(languages)) {
+    const word = wrongWords[language];
+    assert.ok(isBare(clean(word), 'reject'), language);
+    assert.ok(!isBare(clean(word), 'no'), language + ': must not count as the answer to a yes or no question');
+    assert.ok(voiceHelp[language].includes('“' + word + '”'), language);
   }
 });

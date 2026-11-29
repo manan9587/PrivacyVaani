@@ -185,7 +185,7 @@ export const packVersion = 'Hospital discovery 2.0';
 export const packs = { audit: pack, walk: walkPack };
 
 export const sheets = {
-  audit: { name: 'Audit', note: 'Short fixed answers. Finds answers that don’t agree.' },
+  audit: { name: 'Audit', note: 'Short answers, like yes or no. Finds answers that contradict each other.' },
   walk: { name: 'Walk through', note: 'Describe the work in your own words.' }
 };
 
@@ -197,12 +197,15 @@ export const answerLabels = localized(
   ['ಹೌದು', 'ಇಲ್ಲ', 'ಗೊತ್ತಿಲ್ಲ', 'ಬಿಡಿ']
 );
 
+// The words that throw an answer away on every question. A plain “no” answers a yes or no question.
+export const wrongWords = localized('that is wrong', 'ખોટું', 'गलत', 'चूक', 'ತಪ್ಪು');
+
 export const voiceHelp = localized(
-  'Speak, then stop. If it heard wrong, say “no”. You can also say “skip”, “repeat”, “back” or “pause”.',
-  'જવાબ બોલીને થોડી વાર રોકાઓ. ઍપે ખોટું સાંભળ્યું હોય તો “ના” કહો. “આગળ”, “ફરી”, “પાછળ” કે “થોભો” પણ કહી શકો.',
-  'बोलिए और रुकिए। गलत सुना हो तो “नहीं” कहें। “आगे”, “दोबारा”, “पीछे” या “रुको” भी कह सकते हैं।',
-  'बोला आणि थांबा. चुकीचं ऐकलं असेल तर “नाही” म्हणा. “पुढे”, “पुन्हा”, “मागे” किंवा “थांबा” असंही म्हणू शकता.',
-  'ನಿಮ್ಮ ಉತ್ತರ ಹೇಳಿ, ಆಮೇಲೆ ಸ್ವಲ್ಪ ಸುಮ್ಮನಿರಿ. ಆ್ಯಪ್ ತಪ್ಪಾಗಿ ಕೇಳಿಸಿಕೊಂಡರೆ “ಇಲ್ಲ” ಅಂತ ಹೇಳಿ. “ಮುಂದೆ”, “ಮತ್ತೆ”, “ಹಿಂದೆ” ಅಥವಾ “ನಿಲ್ಲಿ” ಅಂತಲೂ ಹೇಳಬಹುದು.'
+  'Speak, then stop. If it heard wrong, say “that is wrong”. You can also say “skip”, “repeat”, “back” or “pause”.',
+  'જવાબ બોલીને થોડી વાર રોકાઓ. ઍપે ખોટું સાંભળ્યું હોય તો “ખોટું” કહો. “આગળ”, “ફરી”, “પાછળ” કે “થોભો” પણ કહી શકો.',
+  'बोलिए और रुकिए। गलत सुना हो तो “गलत” कहें। “आगे”, “दोबारा”, “पीछे” या “रुको” भी कह सकते हैं।',
+  'बोला आणि थांबा. चुकीचं ऐकलं असेल तर “चूक” म्हणा. “पुढे”, “पुन्हा”, “मागे” किंवा “थांबा” असंही म्हणू शकता.',
+  'ನಿಮ್ಮ ಉತ್ತರ ಹೇಳಿ, ಆಮೇಲೆ ಸ್ವಲ್ಪ ಸುಮ್ಮನಿರಿ. ಆ್ಯಪ್ ತಪ್ಪಾಗಿ ಕೇಳಿಸಿಕೊಂಡರೆ “ತಪ್ಪು” ಅಂತ ಹೇಳಿ. “ಮುಂದೆ”, “ಮತ್ತೆ”, “ಹಿಂದೆ” ಅಥವಾ “ನಿಲ್ಲಿಸಿ” ಅಂತಲೂ ಹೇಳಬಹುದು.'
 );
 
 // Said when an answer did not contain the value the question asks for.
@@ -257,9 +260,42 @@ const donePrompt = localized(
   'ಮುಗಿಯಿತು. ನಿಮ್ಮ ಉತ್ತರಗಳನ್ನು ನೋಡಿ, ನಂತರ Check my answers ಒತ್ತಿ.'
 );
 
+// The button that reads out how to use the app, what it says, and what is said on the final check.
+// The wording was reviewed as one sheet. The words in quotation marks are ones the app understands.
+export const listenLabels = localized(
+  'Click here to listen to instructions',
+  'સૂચના સાંભળવા અહીં ક્લિક કરો',
+  'निर्देश सुनने के लिए यहाँ क्लिक करें',
+  'सूचना ऐकण्यासाठी इथे क्लिक करा',
+  'ಸೂಚನೆಗಳನ್ನು ಕೇಳಲು ಇಲ್ಲಿ ಕ್ಲಿಕ್ ಮಾಡಿ'
+);
+export const stopLabels = localized(
+  'Stop',
+  'બંધ કરો',
+  'बंद करें',
+  'बंद करा',
+  'ನಿಲ್ಲಿಸಿ'
+);
+const welcomePrompt = localized(
+  'Welcome to PrivacyVaani. It asks where patient records are kept, and you answer by speaking. Choose your language, department and question sheet. Then choose the microphone, or Wispr Flow if you have it. Press Start interview. If the browser asks for the microphone, press Allow. Wait for each question to finish, then speak. With Wispr Flow, start it before you speak and stop it after. If your answer is taken wrongly, say: “that is wrong”. You can also say: “skip”, “repeat”, “back” or “pause”. At the end, press Check my answers. Please do not say patient names, ID numbers or phone numbers.',
+  'PrivacyVaaniમાં તમારું સ્વાગત છે. આ ઍપ પૂછે છે કે દર્દીના રેકોર્ડ ક્યાં રાખવામાં આવે છે, અને તમે બોલીને જવાબ આપો છો. તમારી ભાષા, department અને question sheet પસંદ કરો. પછી microphone પસંદ કરો, અથવા તમારી પાસે Wispr Flow હોય તો તે પસંદ કરો. Start interview દબાવો. Browser microphone માટે પૂછે તો Allow દબાવો. દરેક સવાલ પૂરો થાય પછી બોલો. Wispr Flow વાપરતા હો તો બોલતાં પહેલાં તેને શરૂ કરો અને બોલવાનું પૂરું થાય પછી બંધ કરો. તમારો જવાબ ખોટો લેવાયો હોય તો “ખોટું” કહો. “આગળ”, “ફરી”, “પાછળ” કે “થોભો” પણ કહી શકો. છેલ્લે Check my answers દબાવો. કૃપા કરીને દર્દીનું નામ, ID નંબર કે ફોન નંબર બોલશો નહીં.',
+  'PrivacyVaani में आपका स्वागत है। यह ऐप पूछता है कि मरीज़ों के रिकॉर्ड कहाँ रखे जाते हैं, और आप बोलकर जवाब देते हैं। अपनी भाषा, department और question sheet चुनिए। फिर microphone चुनिए, या आपके पास Wispr Flow हो तो उसे चुनिए। Start interview दबाइए। Browser microphone के लिए पूछे तो Allow दबाइए। हर सवाल पूरा होने के बाद बोलिए। Wispr Flow इस्तेमाल कर रहे हों तो बोलने से पहले उसे शुरू कीजिए और बोलने के बाद बंद कीजिए। आपका जवाब गलत लिया गया हो तो “गलत” कहिए। “आगे”, “दोबारा”, “पीछे” या “रुको” भी कह सकते हैं। आख़िर में Check my answers दबाइए। कृपया मरीज़ का नाम, ID नंबर या फ़ोन नंबर न बोलें।',
+  'PrivacyVaani मध्ये तुमचं स्वागत आहे. हे ऍप विचारतं की रुग्णांचे रेकॉर्ड कुठे ठेवले जातात, आणि तुम्ही बोलून उत्तर देता. तुमची भाषा, department आणि question sheet निवडा. मग microphone निवडा, किंवा तुमच्याकडे Wispr Flow असेल तर ते निवडा. Start interview दाबा. Browser ने microphone साठी विचारलं तर Allow दाबा. प्रत्येक प्रश्न पूर्ण झाल्यावर बोला. Wispr Flow वापरत असाल तर बोलण्याआधी ते सुरू करा आणि बोलून झाल्यावर बंद करा. तुमचं उत्तर चुकीचं घेतलं गेलं असेल तर “चूक” म्हणा. “पुढे”, “पुन्हा”, “मागे” किंवा “थांबा” असंही म्हणू शकता. शेवटी Check my answers दाबा. कृपया रुग्णाचं नाव, ID नंबर किंवा फोन नंबर सांगू नका.',
+  'PrivacyVaaniಗೆ ಸ್ವಾಗತ. ರೋಗಿಗಳ ದಾಖಲೆಗಳನ್ನು ಎಲ್ಲಿ ಇಡುತ್ತಾರೆ ಎಂದು ಈ ಆ್ಯಪ್ ಕೇಳುತ್ತದೆ, ನೀವು ಮಾತನಾಡಿ ಉತ್ತರ ಕೊಡುತ್ತೀರಿ. ನಿಮ್ಮ ಭಾಷೆ, department ಮತ್ತು question sheet ಆಯ್ಕೆ ಮಾಡಿ. ನಂತರ microphone ಆಯ್ಕೆ ಮಾಡಿ, ಅಥವಾ ನಿಮ್ಮ ಬಳಿ Wispr Flow ಇದ್ದರೆ ಅದನ್ನು ಆಯ್ಕೆ ಮಾಡಿ. Start interview ಒತ್ತಿ. Browser microphone ಕೇಳಿದರೆ Allow ಒತ್ತಿ. ಪ್ರತಿ ಪ್ರಶ್ನೆ ಮುಗಿದ ಮೇಲೆ ಮಾತನಾಡಿ. Wispr Flow ಬಳಸುತ್ತಿದ್ದರೆ, ಮಾತನಾಡುವ ಮೊದಲು ಅದನ್ನು ಪ್ರಾರಂಭಿಸಿ, ಮಾತು ಮುಗಿದ ಮೇಲೆ ನಿಲ್ಲಿಸಿ. ನಿಮ್ಮ ಉತ್ತರವನ್ನು ತಪ್ಪಾಗಿ ತೆಗೆದುಕೊಂಡಿದ್ದರೆ “ತಪ್ಪು” ಎಂದು ಹೇಳಿ. “ಮುಂದೆ”, “ಮತ್ತೆ”, “ಹಿಂದೆ” ಅಥವಾ “ನಿಲ್ಲಿಸಿ” ಎಂದೂ ಹೇಳಬಹುದು. ಕೊನೆಯಲ್ಲಿ Check my answers ಒತ್ತಿ. ರೋಗಿಯ ಹೆಸರು, ID ನಂಬರ್ ಅಥವಾ ಫೋನ್ ನಂಬರ್ ಹೇಳಬೇಡಿ.'
+);
+const finalPrompt = localized(
+  'Now look over your answers once more. The action list shows what still needs checking, and who should check it. Press Download record to keep a copy.',
+  'હવે તમારા જવાબ ફરી એક વાર જોઈ લો. Action list બતાવે છે કે હજી શું તપાસવાનું બાકી છે અને કોણે તપાસવાનું છે. નકલ રાખવા માટે Download record દબાવો.',
+  'अब अपने जवाब एक बार फिर देख लीजिए। Action list में दिखता है कि अभी क्या जाँचना बाकी है और किसे जाँचना है। कॉपी रखने के लिए Download record दबाइए।',
+  'आता तुमची उत्तरं पुन्हा एकदा पाहून घ्या. Action list मध्ये अजून काय तपासायचं बाकी आहे आणि कोणी तपासायचं ते दिसतं. प्रत ठेवण्यासाठी Download record दाबा.',
+  'ಈಗ ನಿಮ್ಮ ಉತ್ತರಗಳನ್ನು ಇನ್ನೊಮ್ಮೆ ನೋಡಿ. ಇನ್ನೂ ಏನನ್ನು ಪರಿಶೀಲಿಸಬೇಕು ಮತ್ತು ಯಾರು ಪರಿಶೀಲಿಸಬೇಕು ಎಂಬುದನ್ನು Action list ತೋರಿಸುತ್ತದೆ. ಪ್ರತಿ ಉಳಿಸಿಕೊಳ್ಳಲು Download record ಒತ್ತಿ.'
+);
+
 // Every sentence the app says aloud, by key. tools/make_audio.py records exactly these.
 export function spokenLines(lang) {
   const lines = {
+    welcome: welcomePrompt[lang],
+    final: finalPrompt[lang],
     intro: languages[lang].intro,
     again: againPrompt[lang],
     paused: pausedPrompt[lang],

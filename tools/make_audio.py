@@ -23,6 +23,8 @@ import server  # noqa: E402  reuses the same key loading, base URL and transcrip
 AUDIO = ROOT / "site" / "audio"
 TTS_MODEL = "gemini-3.8-flash-lite-tts"
 VOICE = "Kore"
+SECONDS_BETWEEN = 7  # the text to speech model allows 10 requests a minute: stay under it, retries too
+last_request = 0.0
 
 
 def pack_lines():
@@ -30,6 +32,15 @@ def pack_lines():
               "Object.fromEntries(Object.keys(p.languages).map(l=>[l,p.spokenLines(l)])))))")
     result = subprocess.run(["node", "-e", script], cwd=ROOT, capture_output=True, check=True)
     return json.loads(result.stdout.decode("utf-8"))
+
+
+def pace():
+    """Wait until another request is within the per minute limit."""
+    global last_request
+    wait = last_request + SECONDS_BETWEEN - time.monotonic()
+    if last_request and wait > 0:
+        time.sleep(wait)
+    last_request = time.monotonic()
 
 
 def speak(text):
@@ -47,6 +58,7 @@ def speak(text):
         method="POST",
     )
     for attempt in range(1, 6):
+        pace()
         try:
             with urllib.request.urlopen(request, timeout=90) as response:
                 reply = json.loads(response.read().decode("utf-8"))
@@ -103,7 +115,7 @@ def main(args):
             target = folder / f"{key}.mp3"
             if done.get(key) == text and target.exists():
                 continue
-            to_mp3(speak(text), target)
+            to_mp3(speak(text.replace("PrivacyVaani", "Privacy Vaani")), target)  # said as two words
             done[key] = text  # the app plays a clip only while the wording still matches
             manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n",
                                      encoding="utf-8", newline="\n")

@@ -49,17 +49,32 @@ export function createMouth() {
     window.speechSynthesis?.cancel();
   }
 
-  function playClip(url, mine) {
+  function playClip(url, mine, onTime) {
     return new Promise(resolve => {
       const audio = new Audio(url);
       clip = audio;
-      const watchdog = setTimeout(() => finish(false), 15000);
+      let watchdog = setTimeout(() => finish(false), 15000);
+      // A long clip, such as the instructions, gets as long as it lasts.
+      audio.onloadedmetadata = () => {
+        if (!Number.isFinite(audio.duration)) return;
+        clearTimeout(watchdog);
+        watchdog = setTimeout(() => finish(false), audio.duration * 1000 + 10000);
+      };
       const finish = played => {
         clearTimeout(watchdog);
         resolve(played);
       };
       audio.onended = () => finish(true);
       audio.onerror = () => finish(false);
+      if (onTime) {
+        // Every frame while it plays, so that a highlight keeps step with the voice.
+        const tick = () => {
+          if (mine !== ticket || audio.paused || audio.ended) return;
+          onTime(audio.currentTime);
+          requestAnimationFrame(tick);
+        };
+        audio.onplaying = () => requestAnimationFrame(tick);
+      }
       // A browser fires "pause" just before "ended", so only a pause caused by stop() counts here.
       audio.onpause = () => mine !== ticket && finish(true);
       audio.play().catch(() => finish(mine !== ticket));
@@ -91,17 +106,26 @@ export function createMouth() {
     });
   }
 
-  // lines: [{key, text, lang}]. Resolves false if any line could not be heard.
+  // The browser's own voice can cut off a very long line, so it is given a sentence at a time.
+  async function speakInParts(text, lang, mine) {
+    for (const part of text.split(/(?<=[.?!।])\s+/)) {
+      if (mine !== ticket) break;
+      if (!await speakWithBrowser(part, lang, mine)) return false;
+    }
+    return true;
+  }
+
+  // lines: [{key, text, lang, onTime}]. Resolves false if any line could not be heard.
   async function say(lines) {
     stop();
     const mine = ticket;
     await ready;
     let allPlayed = true;
-    for (const { key, text, lang } of lines) {
+    for (const { key, text, lang, onTime } of lines) {
       if (mine !== ticket) break;
       let played = false;
-      if (clips[lang]?.[key] === text) played = await playClip(`audio/${lang}/${key}.mp3`, mine);
-      if (!played && mine === ticket) played = await speakWithBrowser(text, lang, mine);
+      if (clips[lang]?.[key] === text) played = await playClip(`audio/${lang}/${key}.mp3`, mine, onTime);
+      if (!played && mine === ticket) played = await speakInParts(text, lang, mine);
       allPlayed &&= played;
     }
     return allPlayed;

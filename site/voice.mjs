@@ -39,6 +39,15 @@ WORDS.no.push(...DOUBLE_NO);
 WORDS.reject = [...new Set([...WORDS.reject, ...addedWords.no, ...DOUBLE_NO, 'nope', 'that is wrong', "that's wrong",
   'thats wrong', 'no that is wrong', "no that's wrong", 'that is not right', "that's not right", 'not right',
   'not correct', 'wrong answer'])];
+// Longer and polite forms of the commands, and how a browser writes the English word when another language
+// is selected. A command still has to be the whole utterance.
+const SPOKEN_AS = {
+  skip: ['skip it', 'skip this', 'next question', 'સ્કિપ', 'સ્કીપ', 'स्किप', 'ಸ್ಕಿಪ್'],
+  repeat: ['repeat that', 'repeat it', 'say again', 'repeat the question', 'રિપીટ', 'રીપીટ', 'रिपीट', 'ರಿಪೀಟ್'],
+  back: ['previous question', 'બેક', 'बैक', 'बॅक', 'ಬ್ಯಾಕ್'],
+  pause: ['paws', 'pause it', 'પોઝ', 'पॉज', 'पॉज़', 'पॉझ', 'ಪಾಸ್', 'ಪಾಜ್', 'ನಿಲ್ಲಿಸಿ', 'रुकिए', 'रुकें']
+};
+for (const [kind, list] of Object.entries(SPOKEN_AS)) WORDS[kind] = [...new Set([...WORDS[kind], ...list])];
 // Their yes and no phrases are matched whole: "जी नहीं" is a no, "हो ना" is a yes.
 const PHRASES = [...addedWords.yes.map(phrase => [phrase, 'yes']), ...addedWords.no.map(phrase => [phrase, 'no'])]
   .sort((a, b) => b[0].length - a[0].length);

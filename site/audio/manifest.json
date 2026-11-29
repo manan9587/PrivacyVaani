@@ -47,7 +47,9 @@
   "details-bill": "What patient details are in the bills?",
   "details-claim": "What patient details are in the insurance claim papers?",
   "details-opd": "What patient details are in the OPD notes?",
-  "details-abha": "What patient details are in the ABHA records?"
+  "details-abha": "What patient details are in the ABHA records?",
+  "welcome": "Welcome to PrivacyVaani. It asks where patient records are kept, and you answer by speaking. Choose your language, department and question sheet. Then choose the microphone, or Wispr Flow if you have it. Press Start interview. If the browser asks for the microphone, press Allow. Wait for each question to finish, then speak. With Wispr Flow, start it before you speak and stop it after. If your answer is taken wrongly, say: “that is wrong”. You can also say: “skip”, “repeat”, “back” or “pause”. At the end, press Check my answers. Please do not say patient names, ID numbers or phone numbers.",
+  "final": "Now look over your answers once more. The action list shows what still needs checking, and who should check it. Press Download record to keep a copy."
  },
  "kn": {
   "intro": "ಆಸ್ಪತ್ರೆಯಲ್ಲಿ ಕೆಲಸ ಮಾಡುತ್ತಲೇ ಉತ್ತರ ಕೊಡಿ.",
@@ -97,7 +99,9 @@
   "details-bill": "bill‌ನಲ್ಲಿ ರೋಗಿಯ ಯಾವ ಮಾಹಿತಿ ಇರುತ್ತದೆ?",
   "details-claim": "insurance claim ಕಾಗದಗಳಲ್ಲಿ ರೋಗಿಯ ಯಾವ ವಿವರಗಳಿರುತ್ತವೆ?",
   "details-opd": "OPD notes‌ನಲ್ಲಿ ರೋಗಿಯ ಯಾವ ಮಾಹಿತಿ ಇರುತ್ತದೆ?",
-  "details-abha": "ABHA record‌ನಲ್ಲಿ ರೋಗಿಯ ಯಾವ ಮಾಹಿತಿ ಇರುತ್ತದೆ?"
+  "details-abha": "ABHA record‌ನಲ್ಲಿ ರೋಗಿಯ ಯಾವ ಮಾಹಿತಿ ಇರುತ್ತದೆ?",
+  "welcome": "PrivacyVaaniಗೆ ಸ್ವಾಗತ. ರೋಗಿಗಳ ದಾಖಲೆಗಳನ್ನು ಎಲ್ಲಿ ಇಡುತ್ತಾರೆ ಎಂದು ಈ ಆ್ಯಪ್ ಕೇಳುತ್ತದೆ, ನೀವು ಮಾತನಾಡಿ ಉತ್ತರ ಕೊಡುತ್ತೀರಿ. ನಿಮ್ಮ ಭಾಷೆ, department ಮತ್ತು question sheet ಆಯ್ಕೆ ಮಾಡಿ. ನಂತರ microphone ಆಯ್ಕೆ ಮಾಡಿ, ಅಥವಾ ನಿಮ್ಮ ಬಳಿ Wispr Flow ಇದ್ದರೆ ಅದನ್ನು ಆಯ್ಕೆ ಮಾಡಿ. Start interview ಒತ್ತಿ. Browser microphone ಕೇಳಿದರೆ Allow ಒತ್ತಿ. ಪ್ರತಿ ಪ್ರಶ್ನೆ ಮುಗಿದ ಮೇಲೆ ಮಾತನಾಡಿ. Wispr Flow ಬಳಸುತ್ತಿದ್ದರೆ, ಮಾತನಾಡುವ ಮೊದಲು ಅದನ್ನು ಪ್ರಾರಂಭಿಸಿ, ಮಾತು ಮುಗಿದ ಮೇಲೆ ನಿಲ್ಲಿಸಿ. ನಿಮ್ಮ ಉತ್ತರವನ್ನು ತಪ್ಪಾಗಿ ತೆಗೆದುಕೊಂಡಿದ್ದರೆ “ತಪ್ಪು” ಎಂದು ಹೇಳಿ. “ಮುಂದೆ”, “ಮತ್ತೆ”, “ಹಿಂದೆ” ಅಥವಾ “ನಿಲ್ಲಿಸಿ” ಎಂದೂ ಹೇಳಬಹುದು. ಕೊನೆಯಲ್ಲಿ Check my answers ಒತ್ತಿ. ರೋಗಿಯ ಹೆಸರು, ID ನಂಬರ್ ಅಥವಾ ಫೋನ್ ನಂಬರ್ ಹೇಳಬೇಡಿ.",
+  "final": "ಈಗ ನಿಮ್ಮ ಉತ್ತರಗಳನ್ನು ಇನ್ನೊಮ್ಮೆ ನೋಡಿ. ಇನ್ನೂ ಏನನ್ನು ಪರಿಶೀಲಿಸಬೇಕು ಮತ್ತು ಯಾರು ಪರಿಶೀಲಿಸಬೇಕು ಎಂಬುದನ್ನು Action list ತೋರಿಸುತ್ತದೆ. ಪ್ರತಿ ಉಳಿಸಿಕೊಳ್ಳಲು Download record ಒತ್ತಿ."
  },
  "gu": {
   "intro": "હોસ્પિટલમાં કામ કરતા કરતા જવાબ આપો.",
@@ -146,7 +150,9 @@
   "H14": "OPD registration વખતે દર્દીની કઈ વિગતો ક્યાં નોંધો છો?",
   "H15": "શિફ્ટ બદલાય ત્યારે દર્દીની નોંધો આવતી શિફ્ટના સ્ટાફને કેવી રીતે આપો છો?",
   "H16": "OPD desk પર દર્દીનો ABHA number વાપરો છો?",
-  "H16a": "એને શેની સાથે link કરો છો અને એ record કોણ જોઈ શકે?"
+  "H16a": "એને શેની સાથે link કરો છો અને એ record કોણ જોઈ શકે?",
+  "welcome": "PrivacyVaaniમાં તમારું સ્વાગત છે. આ ઍપ પૂછે છે કે દર્દીના રેકોર્ડ ક્યાં રાખવામાં આવે છે, અને તમે બોલીને જવાબ આપો છો. તમારી ભાષા, department અને question sheet પસંદ કરો. પછી microphone પસંદ કરો, અથવા તમારી પાસે Wispr Flow હોય તો તે પસંદ કરો. Start interview દબાવો. Browser microphone માટે પૂછે તો Allow દબાવો. દરેક સવાલ પૂરો થાય પછી બોલો. Wispr Flow વાપરતા હો તો બોલતાં પહેલાં તેને શરૂ કરો અને બોલવાનું પૂરું થાય પછી બંધ કરો. તમારો જવાબ ખોટો લેવાયો હોય તો “ખોટું” કહો. “આગળ”, “ફરી”, “પાછળ” કે “થોભો” પણ કહી શકો. છેલ્લે Check my answers દબાવો. કૃપા કરીને દર્દીનું નામ, ID નંબર કે ફોન નંબર બોલશો નહીં.",
+  "final": "હવે તમારા જવાબ ફરી એક વાર જોઈ લો. Action list બતાવે છે કે હજી શું તપાસવાનું બાકી છે અને કોણે તપાસવાનું છે. નકલ રાખવા માટે Download record દબાવો."
  },
  "hi": {
   "intro": "अस्पताल में काम करते-करते जवाब दीजिए।",
@@ -195,7 +201,9 @@
   "H14": "OPD registration पर मरीज़ की कौन-सी जानकारी कहाँ लिखते हैं?",
   "H15": "Shift बदलने पर patient notes अगली team को कैसे देते हैं?",
   "H16": "क्या OPD desk पर मरीज़ का ABHA number इस्तेमाल करते हैं?",
-  "H16a": "ABHA नंबर को किससे link करते हैं? फिर उस record को कौन देख सकता है?"
+  "H16a": "ABHA नंबर को किससे link करते हैं? फिर उस record को कौन देख सकता है?",
+  "welcome": "PrivacyVaani में आपका स्वागत है। यह ऐप पूछता है कि मरीज़ों के रिकॉर्ड कहाँ रखे जाते हैं, और आप बोलकर जवाब देते हैं। अपनी भाषा, department और question sheet चुनिए। फिर microphone चुनिए, या आपके पास Wispr Flow हो तो उसे चुनिए। Start interview दबाइए। Browser microphone के लिए पूछे तो Allow दबाइए। हर सवाल पूरा होने के बाद बोलिए। Wispr Flow इस्तेमाल कर रहे हों तो बोलने से पहले उसे शुरू कीजिए और बोलने के बाद बंद कीजिए। आपका जवाब गलत लिया गया हो तो “गलत” कहिए। “आगे”, “दोबारा”, “पीछे” या “रुको” भी कह सकते हैं। आख़िर में Check my answers दबाइए। कृपया मरीज़ का नाम, ID नंबर या फ़ोन नंबर न बोलें।",
+  "final": "अब अपने जवाब एक बार फिर देख लीजिए। Action list में दिखता है कि अभी क्या जाँचना बाकी है और किसे जाँचना है। कॉपी रखने के लिए Download record दबाइए।"
  },
  "mr": {
   "intro": "हॉस्पिटलमध्ये काम करता करता उत्तर द्या.",
@@ -244,6 +252,8 @@
   "H14": "OPD registration वेळी रुग्णाची कोणती माहिती कुठे लिहिता?",
   "H15": "Shift बदलताना patient notes पुढच्या team ला कसे देता?",
   "H16": "OPD desk वर रुग्णाचा ABHA number वापरता का?",
-  "H16a": "तो कशाशी link करता आणि जोडलेला record कोण पाहू शकतं?"
+  "H16a": "तो कशाशी link करता आणि जोडलेला record कोण पाहू शकतं?",
+  "welcome": "PrivacyVaani मध्ये तुमचं स्वागत आहे. हे ऍप विचारतं की रुग्णांचे रेकॉर्ड कुठे ठेवले जातात, आणि तुम्ही बोलून उत्तर देता. तुमची भाषा, department आणि question sheet निवडा. मग microphone निवडा, किंवा तुमच्याकडे Wispr Flow असेल तर ते निवडा. Start interview दाबा. Browser ने microphone साठी विचारलं तर Allow दाबा. प्रत्येक प्रश्न पूर्ण झाल्यावर बोला. Wispr Flow वापरत असाल तर बोलण्याआधी ते सुरू करा आणि बोलून झाल्यावर बंद करा. तुमचं उत्तर चुकीचं घेतलं गेलं असेल तर “चूक” म्हणा. “पुढे”, “पुन्हा”, “मागे” किंवा “थांबा” असंही म्हणू शकता. शेवटी Check my answers दाबा. कृपया रुग्णाचं नाव, ID नंबर किंवा फोन नंबर सांगू नका.",
+  "final": "आता तुमची उत्तरं पुन्हा एकदा पाहून घ्या. Action list मध्ये अजून काय तपासायचं बाकी आहे आणि कोणी तपासायचं ते दिसतं. प्रत ठेवण्यासाठी Download record दाबा."
  }
 }

@@ -1,4 +1,7 @@
-import { answerLabels, departments, languages, options, sheets, spokenLines, voiceHelp } from './pack.mjs';
+import {
+  answerLabels, departments, languages, listenLabels, options, sheets, spokenLines, stopLabels, voiceHelp,
+  wrongWords
+} from './pack.mjs';
 import {
   draftScope, draftTitle, newInterview, optionLabel, periodText, progressOf, questionsFor, readInterviews,
   recordAnswer, redactIdentifiers, registerFor, removeInterview, saveInterview, sheetOf, storageKey
@@ -13,6 +16,7 @@ import {
 import { drawMap } from './map.mjs';
 import { browserCanListen, createEars, openVoiceWatch } from './ears.mjs';
 import { createMouth } from './mouth.mjs';
+import { timings } from './timings.mjs';
 
 const byId = id => document.getElementById(id);
 const setup = byId('setup');
@@ -33,6 +37,8 @@ const pauseButton = byId('pause-button');
 const deleteDialog = byId('delete-dialog');
 
 const CONFIRM_MS = 3000;
+const BROWSER_CONFIRM_MS = 5000; // the browser's own recogniser reports speech later than a loudness meter does
+const WAIT_FOR_SPEECH_MS = 12000;
 const TYPED_CONFIRM_MS = 6000; // Wispr Flow delivers words only after you stop, so allow longer
 const QUIET_AFTER_TALK_MS = 5000;  // after talking stops, time for Wispr Flow to deliver the words
 const LONGEST_HOLD_MS = 20000;     // a noisy room must not hold the interview for ever
@@ -45,7 +51,7 @@ const STATE_TEXT = {
   listening: 'Listening. Speak now.',
   hearing: 'Hearing you…',
   working: 'Writing it down…',
-  confirm: 'Moving on shortly. Say “no” if it is wrong.',
+  confirm: 'Moving on shortly. If it is wrong, say “{wrong}”.',
   holding: 'Waiting for your words…',
   permission: 'Waiting for the microphone. Press Allow, or choose Wispr Flow / keyboard.',
   typing: 'Taking your words. It moves on after a pause.',
@@ -57,6 +63,10 @@ const STATE_TEXT = {
 
 const ears = createEars();
 const mouth = createMouth();
+const listenButton = byId('listen-button');
+const listenText = byId('listen-text');
+let guiding = 0; // which playing of the instructions is current
+let lit;         // the word of the instructions being said now
 
 let interview;
 let current;
@@ -66,6 +76,7 @@ let pending = null;       // the answer waiting in the correction window
 let deletionTarget;
 let storageProblem = '';
 let speechService = 'none'; // 'server', 'browser' or 'none'
+let detected = false;     // until then the page says it is checking which service there is
 let micOpen = false;
 let micRequest;           // set while the browser has not yet answered the microphone request
 let inputMode = 'mic';
@@ -107,30 +118,43 @@ function announce(message) {
   if (message && message !== storageProblem) announceTimer = setTimeout(() => announce(''), 9000);
 }
 
-// For someone who has never seen the app: which of the four steps this is, and the one thing to do now.
-function showStep() {
-  const at = [setup, interviewView, registerView, checkView].findIndex(view => !view.hidden);
-  [...byId('steps').children].forEach((item, i) => {
-    item.classList.toggle('done', i < at);
-    if (i === at) item.setAttribute('aria-current', 'step');
-    else item.removeAttribute('aria-current');
-  });
-  const answering = inputMode === 'mic'
-    ? 'Listen to the question, then just talk. It moves on by itself.'
-    : 'Listen to the question, start Wispr Flow (or type), give the answer and stop. It moves on by itself.';
-  const walk = interview && sheetOf(interview) === 'walk';
-  byId('step-hint').textContent = [
-    'Make your choices below, then press the Start interview button.',
-    answering,
-    'Read your answers. Press Edit on a wrong one. Then press the “I’m done, check my answers” button.',
-    walk ? 'Read the action list and say who will check, if you like. Then download or print.'
-      : 'Where answers don’t agree, press Change or Both are right. Then download or print.'
-  ][at];
+// For someone who has never seen the app, the one thing to do now is ringed. On the first screen the ring
+// moves down as each choice is made.
+const SETUP_ORDER = ['.language-field', '#listen-button', '.department-field', '.sheet-field', '.mode-field', '.start'];
+let reached = 0; // how far down the first screen the person has got
+
+function nextThing() {
+  if (!setup.hidden) return instructionsPlaying() ? null : setup.querySelector(SETUP_ORDER[reached]);
+  if (!interviewView.hidden) {
+    const state = voiceState.dataset.state;
+    if (state === 'review') return byId('save-answer');
+    if (state === 'paused') return pauseButton;
+    return inputMode === 'type' && (state === 'ready' || state === 'typing') ? answerInput : null;
+  }
+  if (!registerView.hidden) return byId('check-button');
+  return checkView.querySelector('.mismatch:not(.confirmed)') ?? byId('export-button');
+}
+
+function showNext({ follow = false } = {}) {
+  const target = nextThing();
+  for (const old of document.querySelectorAll('.next')) if (old !== target) old.classList.remove('next');
+  target?.classList.add('next');
+  // Bring it into view if it is below the screen; never pull the page back up.
+  if (follow && target && target.getBoundingClientRect().bottom > innerHeight) {
+    target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+
+function reachedPast(part) {
+  const after = SETUP_ORDER.indexOf(part) + 1;
+  if (after <= reached) return;
+  reached = after;
+  showNext({ follow: true });
 }
 
 function moveTo(view, heading) {
   for (const section of [setup, interviewView, registerView, checkView]) section.hidden = section !== view;
-  showStep();
+  showNext();
   window.scrollTo(0, 0);
   heading?.focus({ preventScroll: true });
 }
@@ -169,14 +193,22 @@ async function detectSpeech() {
   badge.textContent = server ? 'Speech service: Google Gemini' :
     speechService === 'browser' ? 'Speak using this browser, or with Wispr Flow if you have it.'
       : 'This browser cannot listen. Use Wispr Flow if you have it, or type.';
-  byId('voice-notice').textContent = (server
-    ? 'With the microphone on, your speech is sent to Google Gemini to be turned into text. This app keeps no audio.'
-    : speechService === 'browser'
-      ? 'With the microphone on, your speech may be sent to your browser’s speech provider. This app keeps no audio.'
-      : 'Use Wispr Flow, device dictation or the keyboard.') +
-    ' With Wispr Flow, the app only notices that you are talking, so it can wait for you.';
+  detected = true;
   if (speechService === 'none') chooseMode('type');
+  showNotice();
   byId('mode-mic-setup').disabled = speechService === 'none';
+}
+
+// What happens to speech depends on how the person answers, so only that way is described.
+function showNotice() {
+  if (!detected) return;
+  const way = inputMode === 'type'
+    ? 'Start Wispr Flow after each question, speak, then stop it, or just type. Wispr Flow handles your speech ' +
+      'under its own terms. This app records no sound here; it only listens for talking, so that it can wait.'
+    : 'Speak after each question. Your speech ' + (speechService === 'server'
+      ? 'is sent to Google Gemini to be turned into text.'
+      : 'may be sent to your browser’s speech provider.') + ' This app keeps no audio.';
+  byId('voice-notice').textContent = way + ' Your written answers are saved in this browser.';
 }
 
 function chooseMode(mode) {
@@ -185,7 +217,8 @@ function chooseMode(mode) {
   byId('mode-type-setup').checked = mode === 'type';
   byId('mode-mic').setAttribute('aria-pressed', String(mode === 'mic'));
   byId('mode-type').setAttribute('aria-pressed', String(mode === 'type'));
-  showStep(); // what to do differs between talking and Wispr Flow
+  showNext(); // with Wispr Flow the answer box is the place to be
+  showNotice();
 }
 
 // Resolves true once the microphone is open. A browser may never answer (a request nobody sees), so no question
@@ -243,8 +276,10 @@ function closeWatch() {
 // ---- small screen helpers ----
 
 function setState(name) {
-  voiceState.textContent = STATE_TEXT[name];
+  // The word to say is shown in the language being listened for.
+  voiceState.textContent = STATE_TEXT[name].replace('{wrong}', () => wrongWords[interview.language]);
   voiceState.dataset.state = name;
+  showNext();
 }
 
 function focusBox() {
@@ -275,6 +310,73 @@ function halt() {
   ears.cancel();
   mouth.stop();
   stopCountdown();
+  endInstructions();
+}
+
+// ---- spoken instructions on the first screen: only when asked for ----
+
+const chosenLanguage = () => setupForm.querySelector('input[name=language]:checked')?.value || 'en';
+
+function showListen(playing) {
+  const language = chosenLanguage();
+  listenButton.textContent = playing ? '■ ' + stopLabels[language] : '▶ ' + listenLabels[language];
+  listenButton.lang = language;
+  listenButton.setAttribute('aria-pressed', String(playing));
+  showNext();
+}
+
+const instructionsPlaying = () => listenButton.getAttribute('aria-pressed') === 'true';
+
+// The instructions on screen, one element a word, so that each can be lit as it is said.
+function showWords(text) {
+  const words = text.split(/\s+/).map(word => element('span', word));
+  listenText.replaceChildren(...words.flatMap(word => [word, ' ']));
+  return words;
+}
+
+function light(word) {
+  if (word === lit) return;
+  lit?.classList.remove('now');
+  lit = word;
+  if (!word) return;
+  word.classList.add('now');
+  const box = word.getBoundingClientRect();
+  if (box.bottom > innerHeight || box.top < 0) word.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+// The sound itself is stopped by whoever calls this.
+function endInstructions() {
+  light(undefined);
+  if (!instructionsPlaying()) return;
+  guiding++;
+  showListen(false);
+}
+
+async function playInstructions() {
+  if (instructionsPlaying()) {
+    mouth.stop();
+    return endInstructions();
+  }
+  mouth.unlock();
+  announce('');
+  const language = chosenLanguage();
+  const text = spokenLines(language).welcome;
+  const words = showWords(text); // also on screen, in case sound is off
+  listenText.lang = language;
+  listenText.hidden = false;
+  showListen(true);
+  const mine = ++guiding;
+  // The times fit only the wording they were made from.
+  const starts = timings[language]?.text === text ? timings[language].starts : [];
+  const onTime = now => mine === guiding && light(words[starts.findLastIndex(start => start <= now)]);
+  const played = await mouth.say([{ key: 'welcome', text, lang: language, onTime }]);
+  if (mine !== guiding) return;
+  light(undefined);
+  showListen(false);
+  showNext({ follow: true });
+  if (!played) {
+    announce('This device could not speak ' + languages[language].english + '. Read the instructions on the screen.');
+  }
 }
 
 // The value the app took from the answer, shown so that a wrong one can be seen at once.
@@ -336,6 +438,8 @@ function showHome() {
   current = undefined;
   pending = null;
   editing = false;
+  listenText.hidden = true;
+  reached = 0;
   updateSaved();
   moveTo(setup, byId('setup-title'));
   announce(storageProblem || (leaving ? 'Saved. To carry on with it, look under Saved interviews, below.' : ''));
@@ -503,18 +607,28 @@ async function listen() {
   setState('listening');
   const result = await ears.listen({
     locale: languages[interview.language].locale,
+    maxWait: WAIT_FOR_SPEECH_MS,
     onSpeech: () => mine === turn && setState('hearing'),
-    onWorking: () => mine === turn && setState('working')
+    onWorking: words => mine === turn && showHeard(words)
   });
   if (mine !== turn || result.cancelled) return;
   if (result.error) return micFailed(result.error, listen);
   if (!result.text) {
-    // Nobody answered: ask once more, then wait. A question is never skipped for silence.
-    if (++silences >= 2) return pause();
-    return ask();
+    // Nothing heard: ask for it again, then read the question again, then wait. Silence never skips a question.
+    if (++silences >= 3) return pause();
+    if (silences > 1) return ask();
+    retry('again');
+    voiceNote.textContent = 'I did not hear you. Speak after the beep.';
+    return;
   }
   silences = 0;
   hear(result.text);
+}
+
+// With the browser's recogniser the words arrive as they are spoken: show them, so it is plain what was heard.
+function showHeard(words) {
+  setState('working');
+  if (words) voiceNote.textContent = 'Heard: ' + redactIdentifiers(words);
 }
 
 // The speech service refused or could not be reached. Try the browser's own recognition before giving up.
@@ -524,8 +638,7 @@ async function micFailed(message, resume) {
   if (speechService === 'server' && browserCanListen()) {
     speechService = 'browser';
     byId('speech-badge').textContent = 'Gemini unavailable. Using this browser’s speech recognition.';
-    byId('voice-notice').textContent = 'With the microphone on, your speech may be sent to your browser’s speech ' +
-      'provider. This app keeps no audio.';
+    showNotice();
     announce('Gemini speech is not available just now, so this browser’s speech recognition is used.');
     const mine = turn;
     if (await openMic() && mine === turn) {
@@ -573,7 +686,7 @@ function hear(text, fromBox = false) {
     case 'repeat': return ask();
     case 'back': return previous();
     case 'pause': return pause();
-    case 'finish': return showRegister();
+    case 'finish': return showRegister({ spoken: true });
     case 'notUnderstood':
       // Ask the same question once more; after that record that it is not known, keeping the words.
       if (++misses >= 2) return propose(answerFrom('unsure', '', result.text));
@@ -606,16 +719,17 @@ async function confirmAnswer() {
   const mine = turn;
   if (inputMode !== 'mic' || !micOpen) return typedCountdown();
   setState('confirm');
-  startCountdown(CONFIRM_MS);
+  const wait = speechService === 'browser' ? BROWSER_CONFIRM_MS : CONFIRM_MS;
+  startCountdown(wait);
   const result = await ears.listen({
     locale: languages[interview.language].locale,
-    maxWait: CONFIRM_MS,
+    maxWait: wait,
     onSpeech: () => {
       if (mine !== turn) return;
       stopCountdown();
       setState('hearing');
     },
-    onWorking: () => mine === turn && setState('working')
+    onWorking: words => mine === turn && showHeard(words)
   });
   if (mine !== turn || result.cancelled) return;
   if (result.error) return micFailed(result.error, confirmAnswer);
@@ -672,7 +786,7 @@ function correct(text) {
     case 'back': return previous();
     case 'pause': return pause();
     case 'skip': return commit(skipped());
-    case 'finish': return showRegister();
+    case 'finish': return showRegister({ spoken: true });
   }
   // Only "no" or "that is wrong" throws an answer away. On a yes or no question a plain "no" is the new answer.
   if (isBare(said, 'reject') && (current.type !== 'yes-no' || !isBare(said, 'no'))) return redo();
@@ -1020,7 +1134,7 @@ function showActions() {
   refreshActions();
 }
 
-function showCheck() {
+function showCheck({ spoken = false } = {}) {
   leaveInterview('check');
   const { mismatches, todos, unknowns } = checkInterview(interview);
   const open = mismatches.filter(item => !item.confirmed).length;
@@ -1049,6 +1163,8 @@ function showCheck() {
   });
   showRecordTable(byId('check-table'));
   if (checkView.hidden) moveTo(checkView, byId('check-title'));
+  showNext();
+  if (spoken) say(['final']);
 }
 
 function download(csv, name, message) {
@@ -1085,6 +1201,15 @@ for (const [id, details] of Object.entries(languages)) {
   label.append(input, display);
   byId('languages').append(label);
 }
+showListen(false);
+listenButton.addEventListener('click', playInstructions);
+setupForm.addEventListener('change', event => {
+  if (event.target.name !== 'language') return;
+  mouth.stop();
+  endInstructions();
+  showListen(false);
+  listenText.hidden = true;
+});
 for (const [id, name] of Object.entries(departments)) {
   byId('department').append(new Option(name, id));
 }
@@ -1179,8 +1304,8 @@ byId('home-button').addEventListener('click', showHome);
 byId('all-button').addEventListener('click', showHome);
 byId('register-home').addEventListener('click', showHome);
 byId('check-home').addEventListener('click', showHome);
-byId('review-button').addEventListener('click', () => showRegister());
-byId('check-button').addEventListener('click', showCheck);
+byId('review-button').addEventListener('click', () => { mouth.unlock(); showRegister({ spoken: true }); });
+byId('check-button').addEventListener('click', () => { mouth.unlock(); showCheck({ spoken: true }); });
 byId('check-back').addEventListener('click', () => showRegister());
 byId('export-button').addEventListener('click',
   () => download(createCsv(interview), 'draft-register', 'Draft record downloaded.'));
@@ -1217,6 +1342,17 @@ answerInput.addEventListener('blur', () => setTimeout(() => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && !interviewView.hidden && !paused && inputMode === 'mic') pause();
 });
+
+// Each choice made on the first screen moves the ring to the next one.
+for (const [part, id] of [['.language-field', 'languages'], ['.sheet-field', 'sheets']]) {
+  byId(id).addEventListener('click', event => event.target.matches('input') && reachedPast(part));
+}
+setup.querySelector('.mode-field').addEventListener('click',
+  event => event.target.matches('input') && reachedPast('.mode-field'));
+listenButton.addEventListener('click', () => reachedPast('#listen-button'));
+for (const type of ['change', 'blur']) { // blur: the department already shown was the right one
+  byId('department').addEventListener(type, () => reachedPast('.department-field'));
+}
 
 window.addEventListener('storage', event => {
   if (event.key === storageKey && setup.hidden === false) updateSaved();

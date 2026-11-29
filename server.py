@@ -1,4 +1,4 @@
-"""Hospital Voice Tool server. Python standard library only.
+"""PrivacyVaani server. Python standard library only.
 
 Serves the static app from site/ and one small speech API:
   GET  /api/status        is a speech key configured?
@@ -50,8 +50,8 @@ API_KEY = setting("GEMINI_API_KEY")
 BASE_URL = setting("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
 STT_MODEL = setting("STT_MODEL", "gemini-3.5-transcribe")
 PORT = int(setting("PORT", "8080"))
-DAILY_LIMIT = int(setting("VOICE_DAILY_LIMIT", "600"))
-MINUTE_LIMIT = int(setting("VOICE_MINUTE_LIMIT", "60"))
+DAILY_LIMIT = int(setting("VOICE_DAILY_LIMIT", "100"))
+MINUTE_LIMIT = int(setting("VOICE_MINUTE_LIMIT", "10"))
 MAX_AUDIO_BYTES = 1_500_000  # the app stops at 60 seconds; this leaves room for any browser's bitrate
 
 LANGUAGES = {"en-IN", "gu-IN", "hi-IN", "mr-IN", "kn-IN"}
@@ -231,7 +231,7 @@ def main():
         server = Server(("0.0.0.0", PORT), Handler)
     except OSError:
         sys.exit(f"Port {PORT} is already in use. Close the other copy, or set PORT to another number.")
-    print(f"Hospital Voice Tool on http://localhost:{PORT}")
+    print(f"PrivacyVaani on http://localhost:{PORT}")
     print("Speech service: " + ("Gemini ready" if API_KEY else "key not set, using the browser's speech"))
     sys.stdout.flush()
     server.serve_forever()

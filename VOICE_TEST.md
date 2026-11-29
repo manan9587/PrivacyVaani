@@ -15,6 +15,17 @@ Use only **made up answers**: speech goes to an online service to be turned into
 If the browser asks to use the microphone, press **Allow**. After each answer, don't touch anything: it should
 move on by itself.
 
+## First: the spoken instructions (2 minutes)
+
+| Do this | Good result |
+|---|---|
+| Open the app and wait | Nothing plays by itself |
+| Press **▶ Click here to listen to instructions** | You hear them, and the words appear below |
+| Press it again | It stops |
+| Choose another language and press it | The button and the voice are in that language |
+| Press **Start interview** while it plays | The instructions stop and the first question is asked |
+| Reach the final check with **I’m done, check my answers** | It says what to do next |
+
 ## Part 1: Audit sheet
 
 Choose **English**, **Pharmacy**, **Audit**, then **Start interview**.
@@ -85,7 +96,7 @@ Press **← Home**, choose **Walk through**, **Start interview**.
 | A vague number | At "How many years": "less than three years" | It asks for the number again |
 | Changing your mind | When a value is shown, say "that's not right" | You can answer again |
 | Pause | Press **Pause**, then talk | Nothing is heard until **Resume** |
-| Silence | With the app's microphone, say nothing | It asks once more, then waits |
+| Silence | With the app's microphone, say nothing | It asks twice more, then waits |
 | Noise | Answer with a fan, TV or people talking | The value is still right |
 
 ## Other languages

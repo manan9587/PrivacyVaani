@@ -39,6 +39,8 @@ h2 { font-size: 1.4rem; line-height: 1.2; letter-spacing: -.025em; }
 .setup-card { padding: clamp(24px, 4vw, 40px); }
 .eyebrow { font-size: .875rem; color: var(--primary); letter-spacing: .12em; font-weight: 750; margin: 0 0 12px; }
 .intro { color: var(--muted); line-height: 1.55; margin: 15px 0 25px; max-width: 52ch; }
+.purpose { color: var(--primary); font-size: 1.0625rem; font-weight: 700; margin: 12px 0 0; }
+.purpose + .intro { margin-top: 8px; }
 #setup-form { display: grid; gap: 17px; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 legend, .field, #answer-label { font-weight: 700; }
@@ -160,21 +162,10 @@ dialog p { margin: 12px 0 0; line-height: 1.5; }
 }
 
 .language-option em { font-size: .72rem; font-style: normal; font-weight: 500; color: #85561a; line-height: 1.2; }
-/* The step bar only shows where you are. It is deliberately not styled like buttons. */
-.guide-bar { max-width: 884px; margin: 0 auto 14px; }
-.shell:has(.setup:not([hidden])) .guide-bar { max-width: none; }
-.steps { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
-.steps li { counter-increment: step; display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: .95rem; font-weight: 650; }
-.steps li::before { content: counter(step); display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #b7bfda; background: #fffdf8; font-size: .82rem; }
-.steps li.done::before { content: "✓"; background: #dae4ff; border-color: var(--primary); color: var(--primary-dark); }
-.steps li[aria-current="step"] { color: var(--ink); font-weight: 800; }
-.steps li[aria-current="step"]::before { background: var(--primary); border-color: var(--primary); color: #fff; }
-.step-hint { margin-top: 7px !important; border-left: 4px solid var(--primary); background: #fffdf8; border-radius: 0 10px 10px 0; padding: 8px 12px; font-weight: 650; line-height: 1.4; }
-@media (max-width: 450px) {
-  .steps { gap: 4px 8px; justify-content: space-between; }
-  .steps li { gap: 4px; font-size: .78rem; }
-  .steps li::before { width: 20px; height: 20px; font-size: .72rem; }
-}
+/* The one thing to do now. The ring moves on as each thing is done. */
+.next { border-radius: 12px; outline: 3px solid var(--primary); outline-offset: 5px; scroll-margin: 28px; animation: arrive .7s ease-out 2; }
+@keyframes arrive { 50% { outline-offset: 11px; outline-color: #b3ca2c; } }
+@media (prefers-reduced-motion: reduce) { .next { animation: none; } }
 .sheet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
 .sheet-option { position: relative; display: block; }
 .sheet-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -190,6 +181,11 @@ dialog p { margin: 12px 0 0; line-height: 1.5; }
 .button.start { font-size: 1.15rem; min-height: 56px; padding: 14px 30px; }
 .speech-badge { display: inline-block; margin: -12px 0 20px; border-radius: 14px; padding: 5px 12px; background: #ebe3d4; color: var(--ink); font-size: .9rem; font-weight: 650; }
 .speech-badge:empty { display: none; }
+.listen { margin: 0 0 16px; }
+.button.listen-button { background: #d4ec46; border-color: #b3ca2c; color: var(--ink); }
+.button.listen-button:hover { background: #c5de35; }
+.listen-text { margin: 10px 0 0; border-left: 3px solid var(--primary); padding-left: 11px; font-size: .93rem; line-height: 1.6; }
+.listen-text span.now { background: #d4ec46; border-radius: 3px; box-shadow: 0 0 0 2px #d4ec46; }
 .question-english { color: #bfcaf0; margin: -8px 0 14px; font-size: 1rem; }
 .question-english:empty { display: none; }
 .voice-state { font-size: 1.15rem; font-weight: 700; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; }
@@ -281,6 +277,7 @@ dialog p { margin: 12px 0 0; line-height: 1.5; }
   #action-print td:nth-child(5) { white-space: nowrap; }
   .mismatch .button, .check-list .button, .map-words { display: none !important; } /* nothing to press on paper */
   h1:focus-visible { outline: none; }
+  .next { outline: 0; }
 }
 
 /* The interview screen has to fit a laptop or phone without scrolling to see what was heard. */

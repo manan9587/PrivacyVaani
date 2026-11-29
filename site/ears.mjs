@@ -223,6 +223,12 @@ export function createEars() {
         recognition.lang = locale;
         recognition.continuous = true;
         recognition.interimResults = true;
+        // Talking has started but no words yet: count the wait from here, not from the beep.
+        recognition.onspeechstart = () => {
+          if (closed || heard) return;
+          clearTimeout(waitTimer);
+          waitTimer = setTimeout(done, maxWait);
+        };
         recognition.onresult = event => {
           // The recogniser sends blank results; they are not speech and must not end the answer.
           const results = [...event.results].slice(event.resultIndex);

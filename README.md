@@ -1,7 +1,6 @@
-# Hospital Voice Tool
+# PrivacyVaani
 
-Scaler × Wispr Flow · Build for Bharat · Round 2
-Theme: Healthcare access
+**Say where your hospital's patient records go.** A starting point for your ROPA and DPDP work.
 
 Patient records travel: a prescription reaches the pharmacy, a phone, the hospital system and the insurer.
 The staff who know where they go are busy, think in their own language and will not fill a long form.
@@ -26,6 +25,10 @@ Without Docker (Python 3.10 or newer, no packages to install):
 python server.py
 ```
 
+On the first screen, **Click here to listen to instructions** reads out how to use the app, in the chosen language.
+It plays only when pressed, and each word lights up as it is said. The final check also says what to do next.
+The word times are in `site/timings.mjs`, made once with `tools/make_timings.py`.
+
 ## Two question sheets
 
 | Sheet | Questions | At the end |
@@ -49,7 +52,8 @@ Everything to say, for both sheets, and ways to try to break it: [VOICE_TEST.md]
 
 ## While you answer
 
-- The value the app took is shown. It moves on after three seconds (six with Wispr Flow or the keyboard).
+- The value the app took is shown. It moves on after a few seconds: three with Gemini, five with the browser's
+  speech recognition, six with Wispr Flow or the keyboard.
 - Say **no** (or "that is wrong") in that time to answer again; on a yes or no question say the right answer.
 - If it cannot find the value (two different numbers of years, for example) it asks once more, then records
   **Unsure** and keeps your words. Nothing else is judged until you ask for the check.
@@ -87,8 +91,8 @@ All settings are optional and listed in `.env.example`:
 | `GEMINI_API_KEY` | Gemini speech to text | none: browser speech |
 | `STT_MODEL` | Transcription model | `gemini-3.5-transcribe` |
 | `GEMINI_BASE_URL` | API address | Google's `v1beta` |
-| `VOICE_DAILY_LIMIT` | Clips transcribed per day | 600 |
-| `VOICE_MINUTE_LIMIT` | Clips transcribed per minute | 60 |
+| `VOICE_DAILY_LIMIT` | Clips transcribed per day | 100 |
+| `VOICE_MINUTE_LIMIT` | Clips transcribed per minute | 10 |
 | `PORT` | Port for `python server.py` | 8080 |
 
 ## What the final check says
@@ -166,4 +170,4 @@ the app with `docker compose up` on a clean machine.
 | `site/words.mjs` | Wording and words from the Gujarati, Hindi, Marathi and Kannada review sheets |
 | `tools/make_audio.py` | Records the spoken lines once with Gemini |
 
-Built during the hackathon with AI coding assistance.
+Built with AI coding assistance.
