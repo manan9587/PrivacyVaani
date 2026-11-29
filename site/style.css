@@ -278,6 +278,7 @@ dialog p { margin: 12px 0 0; line-height: 1.5; }
   #action-print { font-size: .82rem; }
   #action-print td:nth-child(5) { white-space: nowrap; }
   .mismatch .button, .check-list .button, .map-words { display: none !important; } /* nothing to press on paper */
+  #check-map-box { break-before: page; break-after: page; } /* the picture gets a page of its own */
   h1:focus-visible { outline: none; }
   .next { outline: 0; }
 }
