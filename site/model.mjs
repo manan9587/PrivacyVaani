@@ -1,4 +1,5 @@
 // model.mjs: which questions an interview has, what was answered, and how it is kept in the browser.
+import { ownQuestions } from './own.mjs';
 import { departments, languages, options, packs, unitLabels } from './pack.mjs';
 import { asciiDigits } from './voice.mjs';
 
@@ -13,10 +14,13 @@ export function newInterview(data, now = new Date().toISOString(), id = crypto.r
   };
 }
 
-export const sheetOf = interview => interview.sheet === 'walk' ? 'walk' : 'audit';
+export const sheetOf = interview => interview.sheet === 'own' && interview.own ? 'own'
+  : interview.sheet === 'walk' ? 'walk' : 'audit';
 
 export function questionsFor(interview) {
-  return packs[sheetOf(interview)].filter(question => question.department === interview.department).flatMap(question => {
+  const asked = sheetOf(interview) === 'own' ? ownQuestions(interview)
+    : packs[sheetOf(interview)].filter(question => question.department === interview.department);
+  return asked.flatMap(question => {
     const answer = interview.answers[question.id];
     const branch = answer?.status === 'answered' ? (answer.choice || 'answered') : answer?.status;
     return [question, ...(question.followups[branch] || []).map(followup => ({ ...followup, parent: question.id }))];

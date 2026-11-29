@@ -46,6 +46,16 @@
             <fieldset class="sheet-field">
               <legend>Question sheet</legend>
               <div id="sheets" class="sheet-grid"></div>
+              <div id="own-panel" class="own-panel" hidden>
+                <p class="sample-title" id="sample-title">Pick a ready list</p>
+                <div id="samples" class="sample-list" role="group" aria-labelledby="sample-title"></div>
+                <label class="field">Or use your own file (CSV)
+                  <input type="file" id="own-file" accept=".csv,text/csv">
+                </label>
+                <button type="button" class="button quiet" id="own-template">Download a template</button>
+                <p class="field-help" id="own-status" role="status"></p>
+                <p class="field-help">Do not put patient names, ID numbers or phone numbers in your questions.</p>
+              </div>
             </fieldset>
             <fieldset class="mode-field">
               <legend>How will you answer?</legend>
@@ -147,7 +157,7 @@
       <div class="register-heading">
         <p class="eyebrow">INTERVIEW FINISHED</p>
         <h1 id="register-title" tabindex="-1">Your answers</h1>
-        <p>Edit anything that is wrong. Nothing is judged until you ask for the check.</p>
+        <p id="register-help">Edit anything that is wrong. Nothing is judged until you ask for the check.</p>
         <dl class="register-meta" id="register-meta"></dl>
         <div class="register-actions no-print">
           <button class="button primary" type="button" id="check-button">I’m done, check my answers</button>
@@ -180,7 +190,7 @@
         <h2>Answers that don’t agree</h2>
         <div id="check-mismatches"></div>
       </article>
-      <article class="record-card">
+      <article class="record-card" id="check-action-box">
         <h2>Action list</h2>
         <p class="action-help action-extra no-print">What is left to look at. Say who will check each one, if you like. The status is what you set; the app does not verify it.</p>
         <p class="action-help action-extra" id="guide-note"></p>

@@ -186,7 +186,8 @@ export const packs = { audit: pack, walk: walkPack };
 
 export const sheets = {
   audit: { name: 'Audit', note: 'Short answers, like yes or no. Finds answers that contradict each other.' },
-  walk: { name: 'Walk through', note: 'Describe the work in your own words.' }
+  walk: { name: 'Walk through', note: 'Describe the work in your own words.' },
+  own: { name: 'Your own questions', note: 'Pick a ready list or your own. Answers are recorded; nothing is checked.' }
 };
 
 export const answerLabels = localized(

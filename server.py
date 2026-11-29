@@ -135,6 +135,7 @@ class Handler(SimpleHTTPRequestHandler):
         ".json": "application/json; charset=utf-8",
         ".mp3": "audio/mpeg",
         ".svg": "image/svg+xml",
+        ".csv": "text/csv; charset=utf-8",
         "": "application/octet-stream",
     }
 

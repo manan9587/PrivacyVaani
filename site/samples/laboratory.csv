@@ -1,0 +1,11 @@
+﻿Type,English
+open,How do patients get their lab reports?
+yes/no,Are lab reports sent on WhatsApp?
+yes/no,Is the phone number checked before a report is sent?
+yes/no,Are printed reports left on an open counter for collection?
+open,"Who hands over printed reports? Say the role, not the name."
+yes/no,Are any samples sent to an outside laboratory?
+open,Which patient details go with a sample sent outside?
+yes/no,Is there a written agreement with the outside laboratory?
+open,How long does the lab keep copies of reports?
+open,What do you do if a report reaches the wrong person?

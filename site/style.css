@@ -166,10 +166,21 @@ dialog p { margin: 12px 0 0; line-height: 1.5; }
 .next { border-radius: 12px; outline: 3px solid var(--primary); outline-offset: 5px; scroll-margin: 28px; animation: arrive .7s ease-out 2; }
 @keyframes arrive { 50% { outline-offset: 11px; outline-color: #b3ca2c; } }
 @media (prefers-reduced-motion: reduce) { .next { animation: none; } }
-.sheet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+/* two side by side at most (one on a phone), and the third sheet stretches under both */
+.sheet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(210px, calc(50% - 4px)), 1fr)); gap: 8px; }
 .sheet-option { position: relative; display: block; }
+.sheet-option:last-child { grid-column: 1 / -1; }
 .sheet-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .sheet-option span { display: flex; flex-direction: column; gap: 3px; height: 100%; border: 1px solid var(--line); border-radius: 11px; padding: 9px 12px; cursor: pointer; }
+.language-option input:disabled + span { cursor: not-allowed; background: #ebe3d4; border-color: var(--line); color: #6f695f; }
+.language-option input:disabled + span small { color: #6f695f; }
+.off-why { font-size: .72rem; font-style: normal; font-weight: 600; line-height: 1.2; }
+.off-why:empty { display: none; }
+.own-panel { display: grid; gap: 7px; justify-items: start; margin-top: 10px; border-left: 3px solid var(--primary); padding-left: 11px; }
+.own-panel .field { width: 100%; }
+.sample-title { margin: 0; font-weight: 700; }
+.sample-list { display: flex; flex-wrap: wrap; gap: 7px; }
+.button.sample[aria-pressed="true"] { background: #dae4ff; border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
 .sheet-option small { color: var(--muted); font-size: .875rem; line-height: 1.35; }
 .sheet-option input:checked + span { border-color: var(--primary); background: #dae4ff; box-shadow: inset 0 0 0 1px var(--primary); }
 .sheet-option input:focus-visible + span { outline: 3px solid #c6842a; outline-offset: 3px; }
@@ -214,6 +225,7 @@ dialog p { margin: 12px 0 0; line-height: 1.5; }
 .countdown.run i { animation: shrink 3s linear forwards; }
 @keyframes shrink { to { width: 0; } }
 .register-item p { margin: 0; }
+.register-item .asked { margin-top: 3px; overflow-wrap: anywhere; }
 .register-item .said { margin-top: 4px; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
 .check-empty { color: var(--muted); }
 .mismatch { border: 1px solid #d9a45b; border-left: 5px solid #c8673d; border-radius: 12px; background: #fbefe9; padding: 12px 14px; margin-top: 10px; }

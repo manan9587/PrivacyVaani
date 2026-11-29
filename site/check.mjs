@@ -84,7 +84,8 @@ function unknownsOf(interview) {
     .map(question => {
       const answer = interview.answers[question.id];
       const why = !answer ? 'Not asked' : answer.status === 'skipped' ? 'Skipped' : 'Not sure';
-      return { id: question.id, record: question.record, field: question.field, why };
+      return { id: question.id, record: question.record, field: question.field, why,
+        question: question.prompts[interview.language] };
     });
 }
 
@@ -155,7 +156,9 @@ function auditFindings(interview) {
 }
 
 export function checkInterview(interview) {
-  const found = sheetOf(interview) === 'walk' ? { mismatches: [], todos: walkTodos(interview) } : auditFindings(interview);
+  // The findings belong to the app's own questions, so an uploaded sheet gets none.
+  const found = sheetOf(interview) === 'own' ? { mismatches: [], todos: [] }
+    : sheetOf(interview) === 'walk' ? { mismatches: [], todos: walkTodos(interview) } : auditFindings(interview);
   found.todos.sort((a, b) => a.rank - b.rank);
   return { ...found, unknowns: unknownsOf(interview) };
 }
@@ -174,6 +177,7 @@ export const roleLabel = (interview, who) => ROLES[who] || ROLES[interview.depar
 
 // One row for each pair of answers still to settle, each thing to look at, and each record with unknown answers.
 export function actionsFor(interview) {
+  if (sheetOf(interview) === 'own') return [];
   const { mismatches, todos, unknowns } = checkInterview(interview);
   const found = new Map();
   const add = (key, type, record, text, evidence, reason = '', law = false) => {
@@ -244,7 +248,7 @@ export function recordTable(interview) {
 // Which record goes where, for the picture. `risk` is 'high', 'watch' or 'ok'; `words` is what was said.
 // Only the Audit sheet has fixed places, so only it has a picture.
 export function mapFrom(interview) {
-  if (sheetOf(interview) === 'walk') return { records: [], places: [], links: [] };
+  if (sheetOf(interview) !== 'audit') return { records: [], places: [], links: [] };
   const labels = {
     file: 'File or cupboard', room: 'Record room', computer: 'Computer', phone: 'Phone',
     outside: 'Cloud or outside', whatsapp: 'WhatsApp', outsider: 'Someone outside the hospital'
@@ -286,12 +290,14 @@ export function createActionCsv(interview) {
 }
 
 export function createCsv(interview) {
-  const walk = sheetOf(interview) === 'walk';
+  const walk = sheetOf(interview) !== 'audit'; // one row per question
   const who = [interview.hospital, interview.respondent, departments[interview.department],
     languages[interview.language].english];
   who.push(new Date(interview.createdAt).toLocaleDateString('en-CA')); // year-month-day
   const start = ['Hospital', 'Respondent', 'Department', 'Interview language', 'Interview date'];
-  const end = [packVersion + (walk ? ', Walk through' : ', Audit'), draftScope];
+  const pack = sheetOf(interview) === 'own' ? 'Own questions: ' + interview.own.name
+    : packVersion + (walk ? ', Walk through' : ', Audit');
+  const end = [pack, draftScope];
   const { mismatches, todos } = checkInterview(interview);
   const about = record => todos.filter(item => item.record === record).map(item => item.text).join(' | ');
 

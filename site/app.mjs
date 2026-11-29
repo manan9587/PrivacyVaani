@@ -17,6 +17,7 @@ import { drawMap } from './map.mjs';
 import { browserCanListen, createEars, openVoiceWatch } from './ears.mjs';
 import { guideHeader } from './guide.mjs';
 import { createMouth } from './mouth.mjs';
+import { OWN_LIMITS, ownTemplate, readSheet, SAMPLE_LISTS, whyOff } from './own.mjs';
 import { timings } from './timings.mjs';
 import { addExamplesOnce } from './example.mjs';
 
@@ -47,7 +48,8 @@ const LONGEST_HOLD_MS = 20000;     // a noisy room must not hold the interview f
 const LATE_NO_MS = 15000;          // a "no" this soon after moving on means the answer just saved
 const YEAR_CHOICES = ['1', '2', '3', '5', '10', 'permanent'];
 // Follow-ups appear only after some answers, so the count is of main questions and says so.
-const countText = (handled, starters) => `${handled} of ${starters} main questions answered, plus follow ups`;
+const countText = (handled, starters, sheet) => sheet === 'own' ? `${handled} of ${starters} questions answered`
+  : `${handled} of ${starters} main questions answered, plus follow ups`;
 const STATE_TEXT = {
   speaking: 'Asking…',
   listening: 'Listening. Speak now.',
@@ -124,9 +126,16 @@ function announce(message) {
 // moves down as each choice is made.
 const SETUP_ORDER = ['.language-field', '#listen-button', '.department-field', '.sheet-field', '.mode-field', '.start'];
 let reached = 0; // how far down the first screen the person has got
+let ownSheet = null; // your own question file, once read: {name, questions, languages}
 
 function nextThing() {
-  if (!setup.hidden) return instructionsPlaying() ? null : setup.querySelector(SETUP_ORDER[reached]);
+  if (!setup.hidden) {
+    if (instructionsPlaying()) return null;
+    // With your own questions the next thing, once past the sheet, is the file until one has been read.
+    const needsFile = !ownSheet && setupForm.querySelector('input[name=sheet]:checked')?.value === 'own';
+    if (needsFile && reached > SETUP_ORDER.indexOf('.sheet-field')) return byId('own-panel');
+    return setup.querySelector(SETUP_ORDER[reached]);
+  }
   if (!interviewView.hidden) {
     const state = voiceState.dataset.state;
     if (state === 'review') return byId('save-answer');
@@ -418,7 +427,7 @@ function updateSaved() {
     const { starters, handled, pending: open } = progressOf(session);
     const hasDraft = Boolean(session.drafts[session.current]);
     const status = hasDraft ? 'Unfinished answer saved' :
-      open ? countText(handled, starters) : 'Ready for review';
+      open ? countText(handled, starters, sheetOf(session)) : 'Ready for review';
     identity.append(element('span', [
       departments[session.department], sheets[sheetOf(session)].name, languages[session.language].english, status
     ].join(' · '), 'saved-detail'));
@@ -520,7 +529,7 @@ async function showQuestion(question, { intro = false } = {}) {
   const labels = answerLabels[locale];
 
   byId('interview-dept').textContent = departments[interview.department] + ' · ' + interview.hospital;
-  byId('progress-text').textContent = countText(handled, starters);
+  byId('progress-text').textContent = countText(handled, starters, sheetOf(interview));
   byId('progress').max = starters;
   byId('progress').value = handled;
   byId('question-tag').textContent = question.parent ? question.record + ' · Follow-up' : question.record;
@@ -528,7 +537,7 @@ async function showQuestion(question, { intro = false } = {}) {
   questionText.dataset.id = question.id;
   questionText.textContent = question.prompts[locale];
   questionText.lang = locale;
-  byId('question-english').textContent = locale === 'en' ? '' : question.prompts.en;
+  byId('question-english').textContent = locale === 'en' ? '' : question.prompts.en || '';
   byId('opening-line').textContent = languages[locale].intro;
   byId('opening-line').lang = locale;
   byId('opening-line').hidden = !intro;
@@ -564,7 +573,9 @@ async function showQuestion(question, { intro = false } = {}) {
 
 async function say(keys) {
   const locale = interview.language;
-  const lines = spokenLines(locale);
+  // Uploaded questions have no recordings: their wording is added here and the browser's voice reads it.
+  const lines = { ...spokenLines(locale),
+    ...Object.fromEntries(sheetOf(interview) === 'own' ? questionsFor(interview).map(q => [q.line, q.prompts[locale]]) : []) };
   const played = await mouth.say(keys.map(key => ({ key, text: lines[key], lang: locale })));
   return played;
 }
@@ -797,7 +808,7 @@ function correct(text) {
   // A pause splits one open answer into pieces: join them.
   if (current.type === 'text') return propose(answerFrom('answered', '', joined));
   if (current.type === 'yes-no') {
-    const { value } = ynDetail(said);
+    const { value } = ynDetail(said, current.own);
     if (!value && replaces(said)) return redo(); // "no no it is locked": ask again
     return propose(value ? answerFrom('answered', value, said) : { ...pending, text: joined });
   }
@@ -834,7 +845,7 @@ function fromControls() {
   if (choice === 'unsure') return answerFrom('unsure', '', text);
   if (current.type === 'text') return text ? answerFrom('answered', '', text) : null;
   if (current.type === 'yes-no') {
-    const value = choice || ynDetail(text).value;
+    const value = choice || ynDetail(text, current.own).value;
     return value ? answerFrom('answered', value, text) : null;
   }
   if (current.type === 'years') {
@@ -986,6 +997,9 @@ function leaveInterview(mode) {
 
 function showRegister({ spoken = false } = {}) {
   leaveInterview('register');
+  const own = sheetOf(interview) === 'own';
+  byId('register-help').textContent = own ? 'Edit anything that is wrong. These are your own questions, so nothing is checked.'
+    : 'Edit anything that is wrong. Nothing is judged until you ask for the check.';
   const path = questionsFor(interview);
   const unanswered = path.filter(question => !interview.answers[question.id]);
   showMeta(byId('register-meta'));
@@ -1002,7 +1016,10 @@ function showRegister({ spoken = false } = {}) {
       const line = element('div', '', 'register-item');
       line.dataset.id = item.id;
       const title = element('div');
-      title.append(element('h3', item.topic), element('small', item.status));
+      title.append(element('h3', item.topic));
+      // "Question 1" alone says nothing, so with your own questions the wording is shown too.
+      if (own) title.append(element('p', item.question, 'asked'));
+      title.append(element('small', item.status));
       const body = element('div');
       body.append(element('p', item.response || item.status, item.response ? 'reported' : 'gap'));
       if (item.words) body.append(element('p', '“' + item.words + '”', 'said'));
@@ -1055,9 +1072,10 @@ function tableRow(cells, headings = 1) {
 
 // Audit: one column per record. Walk through: the answers as they were given, one row per question.
 function showRecordTable(table) {
-  if (sheetOf(interview) === 'walk') {
+  if (sheetOf(interview) !== 'audit') {
     table.replaceChildren(tableRow(['Record', 'Topic', 'Answer'], 3), ...registerFor(interview).flatMap(row =>
-      row.items.map(item => tableRow([row.record, item.topic, item.response || item.status]))));
+      row.items.map(item => tableRow([row.record, sheetOf(interview) === 'own' ? item.question : item.topic,
+        item.response || item.status]))));
     return;
   }
   const rows = recordTable(interview);
@@ -1167,19 +1185,27 @@ function showCheck({ spoken = false } = {}) {
   const { mismatches, todos, unknowns } = checkInterview(interview);
   const open = mismatches.filter(item => !item.confirmed).length;
   const walk = sheetOf(interview) === 'walk';
+  const own = sheetOf(interview) === 'own';
   byId('check-scope').textContent = draftScope;
   showMeta(byId('check-meta'));
   byId('check-summary').textContent = (walk ? '' : `${open} to settle, `) +
     `${todos.length} to look at, ${unknowns.length} still unknown. This is a first check, not a complete one.` +
     (walk ? ' Open answers are not compared with each other: use the Audit sheet for that.' : '');
-  byId('check-mismatch-box').hidden = walk;
+  if (own) {
+    byId('check-summary').textContent = 'These are your own questions, so nothing is checked and there are no ' +
+      `findings. An empty list here does not mean there is no problem. ${unknowns.length} still unknown.`;
+  }
+  byId('check-title').textContent = own ? 'Your record' : 'Final check';
+  byId('check-mismatch-box').hidden = walk || own;
+  byId('check-action-box').hidden = own;
 
   byId('check-mismatches').replaceChildren(...(mismatches.length ? mismatches.map(mismatchCard)
     : [element('p', 'No two answers disagree.', 'check-empty')]));
   showActions();
   byId('check-unknown-box').hidden = !unknowns.length;
   byId('check-unknowns').replaceChildren(...unknowns.map(item => {
-    const line = element('li', item.record + ' · ' + item.field + ' (' + item.why.toLowerCase() + ') ');
+    const line = element('li', item.record + ' · ' + item.field + (own ? ': ' + item.question : '') +
+      ' (' + item.why.toLowerCase() + ') ');
     line.append(button('Answer', () => editAnswer(item.id, 'check'), 'quiet'));
     return line;
   }));
@@ -1192,7 +1218,7 @@ function showCheck({ spoken = false } = {}) {
   showRecordTable(byId('check-table'));
   if (checkView.hidden) moveTo(checkView, byId('check-title'));
   showNext();
-  if (spoken) say(['final']);
+  if (spoken && !own) say(['final']); // that message talks about the action list
 }
 
 function download(csv, name, message) {
@@ -1254,6 +1280,95 @@ for (const [id, sheet] of Object.entries(sheets)) {
   label.append(input, display);
   byId('sheets').append(label);
 }
+// ---- your own question sheet ----
+const voicesNow = () => window.speechSynthesis?.getVoices() || [];
+const sheetChosen = () => setupForm.querySelector('input[name=sheet]:checked')?.value;
+
+// With your own questions a language needs every question in it and a voice here. Otherwise all five are on.
+function applyLanguages() {
+  const own = sheetChosen() === 'own';
+  byId('own-panel').hidden = !own;
+  const inputs = [...setupForm.querySelectorAll('input[name=language]')];
+  for (const input of inputs) {
+    const why = own ? whyOff(ownSheet, voicesNow(), input.value) : '';
+    input.disabled = Boolean(why);
+    let note = input.parentElement.querySelector('.off-why');
+    if (!note) input.nextElementSibling.append(note = element('em', '', 'off-why'));
+    note.textContent = why;
+  }
+  const chosen = inputs.find(input => input.checked);
+  const first = inputs.find(input => !input.disabled);
+  if (chosen?.disabled && first) {
+    first.checked = true;
+    first.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  setupForm.querySelector('.start').disabled = own && !(ownSheet && first);
+  if (own && ownSheet) {
+    const what = ownSheet.ready ? 'list' : 'file';
+    const trouble = first
+      ? inputs.some(input => input.disabled) ? ` Languages greyed out above cannot be used with this ${what} here.` : ''
+      : voicesNow().length ? ` This browser has no voice for any language in this ${what}.`
+        : ` This browser has not reported a voice yet. If nothing changes, it cannot read the ${what} aloud.`;
+    const count = `${ownSheet.questions.length} ${ownSheet.questions.length === 1 ? 'question' : 'questions'}`;
+    byId('own-status').textContent = (ownSheet.ready
+      ? `${ownSheet.name}: ${count} ready. Department set to ${departments[ownSheet.ready.department]}.`
+      : `${ownSheet.name}: ${count} read. The file stays in your browser; it is not uploaded.`) + trouble;
+  }
+}
+
+// A list has been read, or has failed: from a file, or one of the ready lists (`ready`).
+function useList(read, name, ready) {
+  ownSheet = read.error ? null : { name, ready, ...read };
+  for (const choice of byId('samples').children) {
+    choice.setAttribute('aria-pressed', String(Boolean(ownSheet) && choice.dataset.file === ready?.file));
+  }
+  if (ownSheet && ready) byId('department').value = ready.department;
+  applyLanguages();
+  if (read.error) byId('own-status').textContent = read.error;
+  showNext({ follow: true });
+}
+
+async function takeFile(file) {
+  let read = { error: 'The file is too large. Keep it under 100 KB.' };
+  if (file.size <= OWN_LIMITS.bytes) read = readSheet(new TextDecoder('utf-8').decode(await file.arrayBuffer()));
+  useList(read, redactIdentifiers(file.name).slice(0, 60));
+}
+
+async function takeSample(list) {
+  let read = { error: 'Could not open that list. Reload the page and try again.' };
+  try {
+    const reply = await fetch(`samples/${list.file}.csv`);
+    if (reply.ok) read = readSheet(await reply.text());
+  } catch { /* said below */ }
+  byId('own-file').value = ''; // so the picker does not name a file that is no longer in use
+  useList(read, `${list.name} (ready list)`, list);
+}
+
+for (const list of SAMPLE_LISTS) {
+  const choice = button(list.name, () => takeSample(list), 'secondary sample');
+  choice.dataset.file = list.file;
+  choice.setAttribute('aria-pressed', 'false');
+  byId('samples').append(choice);
+}
+
+byId('sheets').addEventListener('change', () => {
+  applyLanguages();
+  showNext({ follow: true });
+});
+window.speechSynthesis?.addEventListener?.('voiceschanged', applyLanguages);
+// Emptied when the picker is opened, so that a corrected file with the same name is read again.
+byId('own-file').addEventListener('click', event => { event.target.value = ''; });
+byId('own-file').addEventListener('change', event => event.target.files[0] && takeFile(event.target.files[0]));
+byId('own-template').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([ownTemplate], { type: 'text/csv;charset=utf-8' }));
+  const link = element('a');
+  link.href = url;
+  link.download = 'question-template.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+applyLanguages();
+
 byId('register-title').textContent = 'Your answers';
 byId('check-eyebrow').textContent = draftTitle;
 
@@ -1268,6 +1383,11 @@ setupForm.addEventListener('submit', async event => {
   data.hospital = redactIdentifiers(data.hospital);
   data.respondent = redactIdentifiers(data.respondent);
   try { localStorage.setItem('hospital-voice-language', data.language); } catch { /* only a convenience */ }
+  if (data.sheet === 'own') {
+    // Checked again at the last moment: a file may have been removed or a voice may have gone.
+    if (!ownSheet || whyOff(ownSheet, voicesNow(), data.language)) return applyLanguages();
+    data.own = { name: ownSheet.name, questions: ownSheet.questions };
+  }
   await detection; // do not start before we know which speech service there is
   interview = newInterview(data);
   showQuestion(questionsFor(interview)[0], { intro: true });

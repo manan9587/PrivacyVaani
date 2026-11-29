@@ -33,12 +33,15 @@ On the first screen, **Click here to listen to instructions** reads out how to u
 It plays only when pressed, and each word lights up as it is said. The final check also says what to do next.
 The word times are in `site/timings.mjs`, made once with `tools/make_timings.py`.
 
-## Two question sheets
+## Question sheets
+
+The questions for Audit and Walk through are already in the app, so there is **nothing to upload**.
 
 | Sheet | Questions | At the end |
 |---|---|---|
 | **Audit** (selected first) | Short ones with a fixed value: yes or no, years, places, patient details | Finds answers that don't agree, an action list, a picture, the record |
 | **Walk through** | Open ones, answered in your own words | An action list and the answers |
+| **Your own questions** (optional) | [Five ready lists](#your-own-questions) to pick from, or a CSV file you bring | The answers only. Nothing is checked |
 
 ## Try it
 
@@ -72,6 +75,30 @@ Everything to say, for both sheets, and ways to try to break it: [VOICE_TEST.md]
 Using Wispr Flow, device dictation or typing? Choose **Wispr Flow or keyboard**. The cursor stays in the answer
 box, so dictation lands there. Wispr Flow gives a web page no signal when it starts, so the app also notices the
 sound of talking and holds the countdown until the words arrive. This needs microphone permission on a laptop.
+
+## Your own questions
+
+Choose **Your own questions**, then **pick a ready list**. Nothing needs to be uploaded. Each list has 10 questions
+in English, and picking it also picks its department.
+
+| Ready list | File |
+|---|---|
+| Reception | [site/samples/reception.csv](site/samples/reception.csv) |
+| Laboratory | [site/samples/laboratory.csv](site/samples/laboratory.csv) |
+| Billing and insurance | [site/samples/billing-insurance.csv](site/samples/billing-insurance.csv) |
+| Ward and nursing | [site/samples/ward-nursing.csv](site/samples/ward-nursing.csv) |
+| Backups and logins | [site/samples/backups-logins.csv](site/samples/backups-logins.csv) |
+
+**Or use your own file**: a CSV saved as UTF-8, with the columns `Type` (`open` or `yes/no`) and any of `English`,
+`Gujarati`, `Hindi`, `Marathi`, `Kannada`. Up to 30 questions. The files above can be opened in Excel and changed;
+save as **CSV UTF-8 (Comma delimited)**, because an `.xlsx` workbook is not read. A template can also be downloaded
+on the screen. Your file is read in the browser and is not uploaded.
+
+A language can be chosen only if every question has it **and** this browser lists a voice for it, because there are
+no recordings for these lists: the browser's own voice reads the questions. Answers are recorded, can be edited and
+downloaded. **Nothing is checked**: the findings belong to the app's own questions. On a yes or no question here,
+only a plain yes, no or "not sure" is accepted, because the app cannot know what "it stays locked" means for a
+question it has not seen.
 
 ## How speech works
 

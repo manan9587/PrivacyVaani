@@ -8,6 +8,7 @@ import {
   answerLabels, departments, languages, options, pack, records, spokenLines, unitLabels, voiceHelp
 } from './site/pack.mjs';
 import { walkPack } from './site/walk.mjs';
+import { canSpeak, ownQuestions, ownTemplate, readSheet, SAMPLE_LISTS, whyOff } from './site/own.mjs';
 import {
   newInterview, progressOf, questionsFor, readInterviews, recordAnswer, redactIdentifiers, registerFor,
   removeInterview, saveInterview
@@ -794,4 +795,121 @@ test('the filled examples open complete, with findings, a picture and nothing ov
   saveInterview(sessionFor('lab'), storage);
   addExamplesOnce(storage);
   assert.equal(readInterviews(storage).length, 1, 'nothing is added beside interviews already saved');
+});
+
+// ---- your own question sheet ----
+
+const ownFile = 'Type,English,Hindi\r\nyes/no,Is the backup kept elsewhere?,क्या backup कहीं और रखते हैं?\r\n' +
+  'open,"Who looks after it, by role?",इसे कौन संभालता है?\r\n';
+
+const ownFor = text => {
+  const read = readSheet(text);
+  assert.equal(read.error, undefined, read.error);
+  return newInterview({ department: 'pharmacy', sheet: 'own', language: 'en', hospital: 'H', respondent: 'R',
+    own: { name: 'mine.csv', questions: read.questions } });
+};
+
+test('an uploaded file is read with quotes, line breaks, a byte order mark and other separators', () => {
+  const read = readSheet('﻿' + ownFile);
+  assert.deepEqual(read.languages, ['en', 'hi']);
+  assert.deepEqual(read.questions.map(question => question.type), ['yes-no', 'text']);
+  assert.equal(read.questions[1].prompts.en, 'Who looks after it, by role?');
+  assert.equal(readSheet('English\n"He said ""locked"",\nthen left?"\n').questions[0].prompts.en, 'He said "locked", then left?');
+  assert.equal(readSheet('Type;English\nyes/no;Is it locked?\n').questions[0].type, 'yes-no');
+  assert.equal(readSheet('Type\tEnglish\nopen\tWhere is it?\n').questions[0].prompts.en, 'Where is it?');
+  assert.equal(readSheet('hi,ગુજરાતી\nकहाँ है?,ક્યાં છે?\n\n,\n').questions.length, 1);
+  assert.deepEqual(readSheet('en,Hindi\nOne?,एक?\nTwo?,\n').languages, ['en'], 'a half translated language is left out');
+});
+
+test('a file that cannot be used says why', () => {
+  const reason = text => readSheet(text).error || 'accepted';
+  assert.match(reason(''), /first row/);
+  assert.match(reason('Question\nWhere?\n'), /first row/);
+  assert.match(reason('English\n'), /no questions/i);
+  assert.match(reason('Type,English\nmaybe,Where?\n'), /type must be/);
+  assert.match(reason('Type,English\nopen,\n'), /no wording/);
+  assert.match(reason('English\n' + 'Where?\n'.repeat(31)), /30 questions/);
+  assert.match(reason('English\n' + 'a'.repeat(301) + '\n'), /300 characters/);
+  assert.match(reason('English\n' + 'a'.repeat(100001)), /100 KB/);
+  assert.match(reason('English,Hindi\nWhere?,????? ???\n'), /CSV UTF-8/);
+  assert.match(reason('English\nWhere�?\n'), /CSV UTF-8/);
+  assert.equal(reason('English\nReally????\n'), 'accepted');
+  assert.match(reason('en,hi\nOne?,\n,दो?\n'), /No language/);
+});
+
+test('a language is off when the sheet lacks it or the browser cannot speak it', () => {
+  const sheet = readSheet(ownFile);
+  const voices = [{ lang: 'en-US' }, { lang: 'gu_IN' }];
+  assert.equal(whyOff(sheet, voices, 'en'), '');
+  assert.equal(whyOff(sheet, voices, 'hi'), 'No voice in this browser');
+  assert.equal(whyOff(sheet, voices, 'gu'), 'Not in this sheet');
+  assert.equal(whyOff(sheet, [], 'en'), 'No voice in this browser');
+  assert.equal(whyOff(null, voices, 'en'), 'Add a file first');
+  assert.ok(canSpeak([{ lang: 'hi-IN' }], 'hi') && !canSpeak([{ lang: 'hil' }], 'hi'));
+});
+
+test('answers to your own questions are recorded and downloaded, and nothing is checked', () => {
+  const interview = ownFor(ownFile);
+  assert.deepEqual(questionsFor(interview).map(question => question.id), ['Q1', 'Q2']);
+  const [first, second] = questionsFor(interview);
+  recordAnswer(interview, first, { status: 'answered', choice: 'no', text: 'no, never' });
+  recordAnswer(interview, second, { status: 'answered', choice: '', text: 'the pharmacist, call 9876543210' });
+  const result = checkInterview(interview);
+  assert.deepEqual([result.mismatches, result.todos, result.unknowns], [[], [], []]);
+  assert.deepEqual(actionsFor(interview), []);
+  assert.deepEqual(mapFrom(interview).links, []);
+  assert.deepEqual(registerFor(interview)[0].items.map(item => item.response), ['No', 'the pharmacist, call [phone redacted]']);
+  const csv = createCsv(interview);
+  assert.match(csv, /Own questions: mine\.csv/);
+  assert.match(csv, /Does not certify compliance/);
+  assert.equal(csv.trim().split('\r\n').length, 3);
+  assert.equal(checkInterview(ownFor(ownFile)).unknowns.length, 2);
+});
+
+test('text from the file stays text in the download, and the template can be read back', () => {
+  const interview = ownFor('Type,English\nopen,"=HYPERLINK(""x"")"\nopen,<img src=x onerror=alert(1)>\n');
+  assert.ok(createCsv(interview).includes('"\'=HYPERLINK(""x"")"'), 'a formula is made harmless');
+  assert.deepEqual(readSheet(ownTemplate).languages, ['en']);
+  assert.equal(readSheet(ownTemplate).questions.length, 2);
+});
+
+test('every ready list reads as ten English questions, none asks for a name, and its department exists', () => {
+  assert.equal(SAMPLE_LISTS.length, 5);
+  for (const { file: name, department } of SAMPLE_LISTS) {
+    assert.ok(departments[department], name);
+    const read = readSheet(readFileSync(new URL(`site/samples/${name}.csv`, import.meta.url), 'utf8'));
+    assert.equal(read.error, undefined, name);
+    assert.equal(read.questions.length, 10, name);
+    assert.deepEqual(read.languages, ['en'], name);
+    assert.deepEqual([...new Set(read.questions.map(question => question.type))].sort(), ['text', 'yes-no'], name);
+    assert.ok(!read.questions.some(({ prompts }) => /\bwhat is (the|your|their) name\b/i.test(prompts.en)), name);
+  }
+});
+
+test('on your own yes or no question only an outright yes or no is saved', () => {
+  const mine = ownQuestions(ownFor('English\nOne?\n'))[0];
+  const asked = { ...mine, type: 'yes-no' };
+  const read = said => {
+    const result = interpret(asked, said);
+    return result.kind === 'answer' ? result.choice : result.kind;
+  };
+  for (const said of ['yes', 'Yes, always', 'yeah we do', 'we do', 'they do', 'of course', 'sure', 'always', 'हाँ', 'जी हां']) {
+    assert.equal(read(said), 'yes', said);
+  }
+  for (const said of ['no', 'No, the cupboard stays open', 'never', "we don't", 'they do not', 'not at all', 'जी नहीं']) {
+    assert.equal(read(said), 'no', said);
+  }
+  assert.equal(read('not sure'), 'unsure');
+  // what these mean depends on the question, so they are asked again
+  for (const said of ['sometimes', 'it stays locked', 'we always keep it locked', 'it is locked', 'it stays open',
+    'always locked', 'sometimes yes', 'we keep it there', 'the nurse does']) {
+    assert.equal(read(said), 'notUnderstood', said);
+  }
+  assert.equal(ynDetail('it stays locked', true).value, null);
+  assert.equal(ynDetail('it stays locked').value, 'yes', "the app's own questions are as before");
+});
+
+test('an Excel workbook picked by mistake says how to save it as CSV', () => {
+  assert.match(readSheet('PK\u0003\u0004\u0014\u0000\u0006\u0000').error, /Excel workbook/);
+  assert.equal(readSheet('English\nPK or not?\n').error, undefined);
 });

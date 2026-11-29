@@ -1,0 +1,11 @@
+﻿Type,English
+open,Which patient details are printed on a bill?
+yes/no,Does the bill show the name of the illness?
+yes/no,Are insurance claim papers sent outside the hospital?
+open,Who receives the claim papers outside the hospital?
+open,How are claim papers sent?
+yes/no,Are claim papers ever photographed on a personal phone?
+yes/no,Are medical papers kept in the same file as payment details?
+open,"Who can look at old bills? Say the role, not the name."
+open,How many years are bills kept?
+yes/no,Is there a list of outside companies that receive patient details?

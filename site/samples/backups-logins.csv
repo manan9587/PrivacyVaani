@@ -1,0 +1,11 @@
+﻿Type,English
+yes/no,Is a backup made of the patient system?
+open,How often is the backup made?
+yes/no,Is a copy of the backup kept in another building?
+yes/no,Has anyone tested getting data back from the backup?
+open,"Who looks after the backup? Say the role, not the name."
+yes/no,Does each person have their own login?
+yes/no,Is a login removed when a staff member leaves?
+yes/no,Can the software company open the system from outside the hospital?
+yes/no,Is there a record of who opened a patient's file?
+open,What do you do first if a laptop with patient details is lost?

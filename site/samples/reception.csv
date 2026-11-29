@@ -1,0 +1,11 @@
+﻿Type,English
+yes/no,Are patient details written in a paper register at the front desk?
+open,Which details do you take from a new patient?
+yes/no,Can people waiting in the queue read other patients' details?
+yes/no,Do you keep a copy of the patient's identity document?
+open,Where are the registration forms kept?
+yes/no,Do you send patient details to anyone on WhatsApp?
+open,"Who can open the registration system? Say the role, not the name."
+yes/no,Is there a notice at the desk saying why patient details are collected?
+open,What happens when a patient asks to correct a wrong detail?
+yes/no,Are old registration forms destroyed after a fixed time?

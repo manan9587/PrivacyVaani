@@ -101,8 +101,25 @@ const impolite = text => {
   return rest !== text && (lastHit(rest, WORDS.yes) >= 0 || lastNo(rest) >= 0) ? rest : text;
 };
 
+// A question from the person's own list: what "it stays locked" or "sometimes" means depends on a question the
+// app has never seen. So only an answer that says yes or no outright counts, and anything else is asked again.
+const PLAIN_ANSWERS = ['we do', 'we do not', "we don't", 'it does', 'it does not', "it doesn't", 'they do',
+  'they do not', "they don't", 'of course', 'sure', 'not at all', 'always', ...BOTH];
+function saidOutright(text) {
+  const plain = clean(text).replace(/’/g, "'").toLowerCase().replace(/,/g, '').replace(/\s+/g, ' ');
+  if (PLAIN_ANSWERS.includes(plain)) return true;
+  const first = firstWord(impolite(phrased(text.replace(IDIOMS, ' '))).replace(/^[\s,.;]+/, ''));
+  return !['sometimes', 'always', ...BOTH].includes(first) && (OPENS_YES.includes(first) || OPENS_NO.includes(first));
+}
+
+export function ynDetail(text, ownQuestion = false) {
+  const detail = readYesNo(text);
+  if (!ownQuestion || !['yes', 'no'].includes(detail.value) || saidOutright(clean(text))) return detail;
+  return { value: null, conflict: false };
+}
+
 // Yes, no or unsure. A yes or no said first decides; a mix that does not open with one is asked again (null).
-export function ynDetail(text) {
+function readYesNo(text) {
   const said = clean(text);
   if (!said) return { value: null, conflict: false };
   const doubt = said.search(NOT_SURE);
@@ -298,7 +315,7 @@ export function interpret(question, rawText) {
   if (question.type === 'yes-no') {
     const whole = wholeAnswer(question.key, text);
     if (whole) return { kind: 'answer', text, choice: whole };
-    const { value } = ynDetail(text);
+    const { value } = ynDetail(text, question.own);
     if (value === 'unsure') return { kind: 'unsure', text };
     if (value === 'yes' && NEVER_SOMETIMES.includes(question.key) && /\bsometimes\b/i.test(text) &&
       !/^yes\b/i.test(text)) return { kind: 'notUnderstood', text };
