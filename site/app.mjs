@@ -18,7 +18,7 @@ import { browserCanListen, createEars, openVoiceWatch } from './ears.mjs';
 import { guideHeader } from './guide.mjs';
 import { createMouth } from './mouth.mjs';
 import { timings } from './timings.mjs';
-import { buildExample, examples } from './example.mjs';
+import { addExamplesOnce } from './example.mjs';
 
 const byId = id => document.getElementById(id);
 const setup = byId('setup');
@@ -1328,20 +1328,6 @@ byId('redo-button').addEventListener('click', () => { redo(); focusBox(); });
 byId('unknown-button').addEventListener('click', () => commit(answerFrom('unsure', '', answerInput.value.trim())));
 byId('skip-button').addEventListener('click', () => commit(skipped()));
 byId('previous-button').addEventListener('click', previous);
-// A filled example is saved only when asked for, and then behaves like any saved interview.
-for (const sheet of Object.keys(examples)) {
-  byId('example-' + sheet).addEventListener('click', () => {
-    const { id } = examples[sheet];
-    try {
-      if (!readInterviews().some(item => item.id === id)) saveInterview(buildExample(sheet));
-    } catch {
-      announce('This browser could not save the example.');
-      return;
-    }
-    openSession(id);
-    announce('A filled example with made up answers. Delete it any time under Saved interviews.');
-  });
-}
 byId('home-button').addEventListener('click', showHome);
 byId('all-button').addEventListener('click', showHome);
 byId('register-home').addEventListener('click', showHome);
@@ -1404,4 +1390,5 @@ chooseMode((() => {
   try { return localStorage.getItem('hospital-voice-mode') === 'type' ? 'type' : 'mic'; } catch { return 'mic'; }
 })());
 const detection = detectSpeech();
+try { addExamplesOnce(); } catch { /* a browser that cannot store: updateSaved says so */ }
 updateSaved();

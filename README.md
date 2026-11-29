@@ -42,9 +42,9 @@ The word times are in `site/timings.mjs`, made once with `tools/make_timings.py`
 
 ## Try it
 
-**Only want to look?** Under **Start interview**, open a filled example: **Audit** or **Walk through**. The answers
-are made up. Press **I’m done, check my answers** to see the findings, and for Audit the picture of where each
-record goes.
+**Only want to look?** On a first visit two filled samples are listed under **Saved interviews**: one **Audit**, one
+**Walk through**, with made up answers. Press **Open answers**, then **I’m done, check my answers** to see the
+findings, and for Audit the picture of where each record goes. **Delete** removes a sample for good.
 
 1. Keep **English**, **Pharmacy** and **Audit**, choose **Microphone, hands free**, press **Start interview**.
 2. Answer aloud. Question 1 asks which patient details are in the register: say *"name and the medicines"*.
@@ -174,7 +174,7 @@ the app with `docker compose up` on a clean machine.
 | `site/model.mjs` | Saved interviews, number hiding, the answers list |
 | `site/check.mjs` | The final check, action list, record table, picture data and CSV |
 | `site/map.mjs` | Draws where each record goes |
-| `site/example.mjs` | The two filled examples, made up |
+| `site/example.mjs` | The two filled samples listed on a first visit, made up |
 | `site/pack.mjs`, `site/walk.mjs` | The two question sheets in five languages |
 | `site/words.mjs` | Wording and words from the Gujarati, Hindi, Marathi and Kannada review sheets |
 | `tools/make_audio.py` | Records the spoken lines once with Gemini |

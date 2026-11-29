@@ -9,7 +9,8 @@ import {
 } from './site/pack.mjs';
 import { walkPack } from './site/walk.mjs';
 import {
-  newInterview, progressOf, questionsFor, readInterviews, recordAnswer, redactIdentifiers, registerFor, saveInterview
+  newInterview, progressOf, questionsFor, readInterviews, recordAnswer, redactIdentifiers, registerFor,
+  removeInterview, saveInterview
 } from './site/model.mjs';
 import {
   actionsFor, checkInterview, createActionCsv, createCsv, mapFrom, recordTable, roleLabel, ROLES, setAction
@@ -765,12 +766,12 @@ test('a check cannot be dated in the past; today, a later day and clearing are a
 });
 
 test('the filled examples open complete, with findings, a picture and nothing overdue', async () => {
-  const { buildExample } = await import('./site/example.mjs');
+  const { addExamplesOnce, buildExample } = await import('./site/example.mjs');
   const audit = buildExample('audit');
   const walk = buildExample('walk');
   for (const interview of [audit, walk]) {
     assert.equal(progressOf(interview).pending, 0);
-    assert.equal(interview.respondent, 'Example, made up answers');
+    assert.equal(interview.respondent, 'Sample, filled earlier');
   }
   const found = checkInterview(audit);
   assert.deepEqual([found.mismatches.length, found.todos.length, found.unknowns.length], [2, 7, 1]);
@@ -780,4 +781,17 @@ test('the filled examples open complete, with findings, a picture and nothing ov
   assert.ok(planned.every(row => row.due > new Date().toLocaleDateString('en-CA')));
   assert.equal(checkInterview(walk).todos.length, 3);
   assert.ok(!JSON.stringify(walk).includes('43210'), 'the made up phone number is hidden');
+
+  const backing = new Map();
+  const storage = { getItem: key => backing.get(key), setItem: (key, value) => backing.set(key, value) };
+  addExamplesOnce(storage);
+  assert.deepEqual(readInterviews(storage).map(item => item.sheet), ['audit', 'walk'], 'a first visit shows both');
+  for (const item of readInterviews(storage)) removeInterview(item, storage);
+  addExamplesOnce(storage);
+  assert.equal(readInterviews(storage).length, 0, 'deleted samples do not come back');
+
+  backing.clear();
+  saveInterview(sessionFor('lab'), storage);
+  addExamplesOnce(storage);
+  assert.equal(readInterviews(storage).length, 1, 'nothing is added beside interviews already saved');
 });

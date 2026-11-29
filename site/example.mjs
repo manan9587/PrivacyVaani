@@ -1,7 +1,8 @@
-// example.mjs: two made up interviews, for anyone who wants to see a finished result before answering anything.
-// Every sentence goes through the same code as a spoken answer. null means "Not sure".
+// example.mjs: two made up interviews, so that a finished result can be seen before answering anything. They are
+// put under Saved interviews on a first visit. Every sentence goes through the same code as a spoken answer.
+// null means "Not sure".
 import { actionsFor, setAction, today } from './check.mjs';
-import { newInterview, questionsFor, recordAnswer } from './model.mjs';
+import { newInterview, questionsFor, readInterviews, recordAnswer, saveInterview } from './model.mjs';
 import { interpret } from './voice.mjs';
 
 export const examples = {
@@ -52,7 +53,7 @@ export const examples = {
 export function buildExample(sheet, now = new Date()) {
   const { id, said, plans } = examples[sheet];
   const interview = newInterview({
-    hospital: 'Demo Hospital', respondent: 'Example, made up answers', department: 'pharmacy', language: 'en', sheet
+    hospital: 'Demo Hospital', respondent: 'Sample, filled earlier', department: 'pharmacy', language: 'en', sheet
   }, now.toISOString(), id);
   let question;
   while ((question = questionsFor(interview).find(item => !interview.answers[item.id]))) {
@@ -73,4 +74,15 @@ export function buildExample(sheet, now = new Date()) {
     }
   }
   return interview;
+}
+
+export const addedKey = 'hospital-voice-samples-added';
+
+// Once for each browser, and only if nothing is saved yet. A sample that is deleted does not come back.
+export function addExamplesOnce(storage = localStorage, now = new Date()) {
+  if (storage.getItem(addedKey)) return;
+  if (!readInterviews(storage).length) { // the last one saved is listed first
+    for (const sheet of ['walk', 'audit']) saveInterview(buildExample(sheet, now), storage, now.toISOString());
+  }
+  storage.setItem(addedKey, 'yes');
 }
