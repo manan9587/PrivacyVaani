@@ -763,3 +763,21 @@ test('a check cannot be dated in the past; today, a later day and clearing are a
   assert.equal(set('0202-01-05'), '2027-01-05', 'nor does a year half typed');
   assert.equal(set(''), '');
 });
+
+test('the filled examples open complete, with findings, a picture and nothing overdue', async () => {
+  const { buildExample } = await import('./site/example.mjs');
+  const audit = buildExample('audit');
+  const walk = buildExample('walk');
+  for (const interview of [audit, walk]) {
+    assert.equal(progressOf(interview).pending, 0);
+    assert.equal(interview.respondent, 'Example, made up answers');
+  }
+  const found = checkInterview(audit);
+  assert.deepEqual([found.mismatches.length, found.todos.length, found.unknowns.length], [2, 7, 1]);
+  assert.equal(mapFrom(audit).links.length, 9);
+  const planned = actionsFor(audit).filter(row => row.due);
+  assert.equal(planned.length, 3);
+  assert.ok(planned.every(row => row.due > new Date().toLocaleDateString('en-CA')));
+  assert.equal(checkInterview(walk).todos.length, 3);
+  assert.ok(!JSON.stringify(walk).includes('43210'), 'the made up phone number is hidden');
+});

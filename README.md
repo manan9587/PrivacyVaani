@@ -42,6 +42,10 @@ The word times are in `site/timings.mjs`, made once with `tools/make_timings.py`
 
 ## Try it
 
+**Only want to look?** Under **Start interview**, open a filled example: **Audit** or **Walk through**. The answers
+are made up. Press **I’m done, check my answers** to see the findings, and for Audit the picture of where each
+record goes.
+
 1. Keep **English**, **Pharmacy** and **Audit**, choose **Microphone, hands free**, press **Start interview**.
 2. Answer aloud. Question 1 asks which patient details are in the register: say *"name and the medicines"*.
    Question 2 asks where it is kept: talk as long as you like. *"See, we are very careful, it stays in the cupboard
@@ -145,7 +149,6 @@ It is a first check, not a complete one.
   can change it.
 - Questions and spoken lines in Gujarati, Hindi, Marathi and Kannada were drafted with AI and then revised from
   review sheets. Wording, and the words the app understands, may still need correcting.
-- Not built: Excel export, import and export of saved interviews, vendor assignment, other laws' views.
 - Free speech services and quotas can change. Typing and tapping always work.
 
 ## Checks
@@ -171,6 +174,7 @@ the app with `docker compose up` on a clean machine.
 | `site/model.mjs` | Saved interviews, number hiding, the answers list |
 | `site/check.mjs` | The final check, action list, record table, picture data and CSV |
 | `site/map.mjs` | Draws where each record goes |
+| `site/example.mjs` | The two filled examples, made up |
 | `site/pack.mjs`, `site/walk.mjs` | The two question sheets in five languages |
 | `site/words.mjs` | Wording and words from the Gujarati, Hindi, Marathi and Kannada review sheets |
 | `tools/make_audio.py` | Records the spoken lines once with Gemini |
