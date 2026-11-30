@@ -206,4 +206,3 @@ the app with `docker compose up` on a clean machine.
 | `site/words.mjs` | Wording and words from the Gujarati, Hindi, Marathi and Kannada review sheets |
 | `tools/make_audio.py` | Records the spoken lines once with Gemini |
 
-Built with AI coding assistance.
